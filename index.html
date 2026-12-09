@@ -91,6 +91,7 @@ td{border-bottom:1px solid var(--soft);padding:6px 6px 6px 0;vertical-align:midd
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px}
 .pals{display:flex;gap:6px;margin:0 0 14px}.pals button{font:inherit;font-size:12.5px;letter-spacing:.02em;color:var(--ink);background:none;border:1.5px solid var(--line);border-radius:99px;height:26px;padding:0 11px;transition:background .15s,color .15s}.pals button:hover{background:var(--soft)}.pals button.on{background:var(--btn);color:#fff}
+#outlinet{margin-top:8px}
 .tag{display:inline-block;font-size:11px;background:var(--btn);color:#fff;padding:0 5px;margin-right:6px}
 .mute{color:var(--mute)}
 p.mute{font-size:12.5px}
@@ -181,7 +182,7 @@ body.reel #reel{transform:translate(var(--px,0px),var(--py,0px)) scale(var(--rz,
     <div class="sl" data-k="merge" data-min="0" data-max="100"><div class="lab">Merged fields <span class="u">%</span></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
     <button class="tb opt" id="crosst" aria-pressed="false"><span class="sw2"></span>Elements can cross fields</button>
    </div>
-   <div class="sec"><h2>Colors</h2><div class="pals" id="pals"></div><div class="pal" id="pal"></div></div>
+   <div class="sec"><h2>Colors</h2><div class="pals" id="pals"></div><div class="pal" id="pal"></div><button class="tb opt" id="outlinet" aria-pressed="false"><span class="sw2"></span>Outline</button></div>
    <div class="sec"><h2>Buildings</h2>
     <div class="sl" data-k="houses" data-min="0" data-max="20"><div class="lab">Number of buildings</div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
     <div class="types" id="types"></div>
@@ -231,7 +232,7 @@ const TRUNK = '#393839'; let RED = '#b52e25';
 const HEX2 = Object.fromEntries(PAL.map(p => [p[2], p]));
 function usePalette(i){ const s = PALSETS[i] || PALSETS[0]; s[1].forEach((c,j) => { PAL[j] = [String(j+1).padStart(2,'0'), c[0], c[1]]; }); for (const k in HEX2) delete HEX2[k]; PAL.forEach(p => { HEX2[p[2]] = p; }); RED = PAL[9][2]; }
 const HOUSES = ['cottage','blueroof','house','barn','farmhouse','church','silo'];
-const DEF = {palset:0, grid:8, merge:60, big:2, balance:true, neigh:true, pal:PAL.map(()=>true), ncol:12,
+const DEF = {palset:0, outline:false, grid:8, merge:60, big:2, balance:true, neigh:true, pal:PAL.map(()=>true), ncol:12,
   houses:6, types:HOUSES.slice(), hcol:'remix', mirror:false, red:false,
   peanut:28, trefoil:24, orchard:true, cypress:3, grove:55, tcol:'mixed',
   scale:100, gap:40, inside:true, overlap:false, cross:false, guide:false};
@@ -526,22 +527,34 @@ function guideData(M){
   trees.forEach((t, i) => t.num = i + 1);
   return {houses, trees};
 }
+// outline style: every shape drawn as a line in its own color; very pale colors are deepened so they show on white
+function lineCol(h){ const L = lum(h); if (L <= 0.7) return h; const k = 0.62 / L, n = parseInt(h.slice(1),16); return '#' + [n>>16, n>>8&255, n&255].map(v => Math.round(v*k).toString(16).padStart(2,'0')).join(''); }
+function outlineItem(it, w){
+  const b = BB[it.k], s = it.w / b.w;
+  return itemSVG(it).replace(/ fill="(#[0-9a-fA-F]{3,6})"/g, (m0, c) => ` fill="none" stroke="${lineCol(c)}"`).replace('<g transform=', `<g stroke-width="${(w/s).toFixed(3)}" stroke-linejoin="round" stroke-linecap="round" transform=`);
+}
 function render(M, opt){
   const guide = opt.guide, mg = (guide || opt.frame) ? 5 : 0, V = CM + 2*mg;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-mg} ${-mg} ${V} ${V}"${opt.px ? ` width="${opt.px}" height="${opt.px}"` : ''} shape-rendering="geometricPrecision">`;
   if (guide) s += `<rect x="${-mg}" y="${-mg}" width="${V}" height="${V}" fill="#ffffff"/>`;
   const e = 0.004;
   const A = opt.anim, nI = M.items.length;
-  s += M.fields.map((f, i) => (A && A !== 'items' ? `<g class="fd" style="--d:${i*6}ms">` : '') + `<rect x="${(f.x-e).toFixed(3)}" y="${(f.y-e).toFixed(3)}" width="${(f.w+2*e).toFixed(3)}" height="${(f.h+2*e).toFixed(3)}" fill="${f.c}"/>` + (A && A !== 'items' ? '</g>' : '')).join('');
-  s += M.items.map((it, i) => A ? `<g class="it" style="--d:${60 + Math.round(i * Math.min(5, 220 / Math.max(1, nI)))}ms">${itemSVG(it)}</g>` : itemSVG(it)).join('');
+  const OL = opt.outline, FW = 0.26, IW = 0.17, FG2 = 0.55;
+  if (OL) s += `<rect x="${-mg}" y="${-mg}" width="${V}" height="${V}" fill="#ffffff"/>`;
+  s += M.fields.map((f, i) => (A && A !== 'items' ? `<g class="fd" style="--d:${i*6}ms">` : '') + (OL
+    ? `<rect x="${(f.x+FG2).toFixed(3)}" y="${(f.y+FG2).toFixed(3)}" width="${(f.w-2*FG2).toFixed(3)}" height="${(f.h-2*FG2).toFixed(3)}" fill="none" stroke="${lineCol(f.c)}" stroke-width="${FW}"/>`
+    : `<rect x="${(f.x-e).toFixed(3)}" y="${(f.y-e).toFixed(3)}" width="${(f.w+2*e).toFixed(3)}" height="${(f.h+2*e).toFixed(3)}" fill="${f.c}"/>`) + (A && A !== 'items' ? '</g>' : '')).join('');
+  const itS = it => OL ? outlineItem(it, IW) : itemSVG(it);
+  s += M.items.map((it, i) => A ? `<g class="it" style="--d:${60 + Math.round(i * Math.min(5, 220 / Math.max(1, nI)))}ms">${itS(it)}</g>` : itS(it)).join('');
   if (guide) {
     const G = guideData(M), t = M.tile, font = `font-family="Geist Mono, ui-monospace, monospace"`;
     let g = '';
     for (let q = 1; q < M.N*4; q++) { if (q % 4 === 0) continue; const v = (q*t/4).toFixed(3); g += `<line x1="${v}" y1="0" x2="${v}" y2="${CM}"/><line x1="0" y1="${v}" x2="${CM}" y2="${v}"/>`; }
-    s += `<g stroke="#ffffff" stroke-width="0.03" stroke-dasharray="0.25 0.18" opacity=".75">${g}</g>`;
+    const GL = OL ? '#cfcfcb' : '#ffffff';
+    s += `<g stroke="${GL}" stroke-width="0.03" stroke-dasharray="0.25 0.18" opacity=".75">${g}</g>`;
     g = '';
     for (let q = 1; q < M.N; q++) { const v = (q*t).toFixed(3); g += `<line x1="${v}" y1="0" x2="${v}" y2="${CM}"/><line x1="0" y1="${v}" x2="${CM}" y2="${v}"/>`; }
-    s += `<g stroke="#ffffff" stroke-width="0.07">${g}</g>`;
+    s += `<g stroke="${GL}" stroke-width="0.07">${g}</g>`;
     g = '';
     for (let q = 0; q <= M.N; q++) { const v = q*t, lab = Math.round(v*10)/10; g += `<text x="${v.toFixed(2)}" y="-1.4" text-anchor="middle">${lab}</text><text x="-1.4" y="${(v+0.25).toFixed(2)}" text-anchor="end">${lab}</text><line x1="${v.toFixed(2)}" y1="-0.9" x2="${v.toFixed(2)}" y2="-0.3" stroke="#999b9e" stroke-width="0.05"/><line y1="${v.toFixed(2)}" x1="-0.9" y2="${v.toFixed(2)}" x2="-0.3" stroke="#999b9e" stroke-width="0.05"/>`; }
     s += `<g ${font} font-size="0.75" fill="#999b9e">${g}</g>`;
@@ -595,6 +608,7 @@ function syncControls(){
   $('mirrort').setAttribute('aria-pressed', !!P.mirror);
   $('overlapt').setAttribute('aria-pressed', !!P.overlap);
   $('orchardt').setAttribute('aria-pressed', !!P.orchard);
+  $('outlinet').setAttribute('aria-pressed', !!P.outline);
   $('prev').disabled = hi >= hist.length - 1; $('next').disabled = hi <= 0;
 }
 let lastSeed = null;
@@ -603,7 +617,7 @@ function draw(addHist){
   if (PAL[11][2] !== PALSETS[P.palset][1][11][1] || PAL[0][2] !== PALSETS[P.palset][1][0][1]) { usePalette(P.palset); paintPal(); }
   const toff = P.toff || {}; M = generate(Object.assign({}, P, {peanut: toff.peanut ? 0 : P.peanut, trefoil: toff.trefoil ? 0 : P.trefoil, cypress: toff.cypress ? 0 : P.cypress}), seed);
   const anim = seed !== lastSeed && !matchMedia('(prefers-reduced-motion: reduce)').matches ? (lastSeed && String(seed).split('|')[0] === String(lastSeed).split('|')[0] ? 'items' : true) : false; lastSeed = seed;
-  $('sheet').innerHTML = render(M, {guide: P.guide, seed, frame: true, anim});
+  $('sheet').innerHTML = render(M, {guide: P.guide, seed, frame: true, anim, outline: P.outline});
   $('sheet').classList.toggle('guide', !!P.guide);
   if (addHist) { hist = hist.filter(h => h.seed !== seed); hist.unshift({seed, P: JSON.parse(JSON.stringify(P))}); hist = hist.slice(0, 16); hi = 0; }
   else { const i = hist.findIndex(h => h.seed === seed); if (i >= 0) { hist[i].P = JSON.parse(JSON.stringify(P)); hi = i; } }
@@ -634,7 +648,7 @@ document.querySelectorAll('.sl').forEach(t => {
   t.addEventListener('keydown', e => { const big = Math.max(1, Math.round((+t.dataset.max - +t.dataset.min)/10)); const d = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1, PageUp:big, PageDown:-big}[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); setVal(t, P[t.dataset.k] + d); } });
 });
 $('guidet').addEventListener('click', () => { P.guide = !P.guide; draw(false); });
-['cross','mirror','overlap','orchard'].forEach(k => $(k+'t').addEventListener('click', () => { P[k] = !P[k]; syncControls(); draw(false); }));
+['cross','mirror','overlap','orchard','outline'].forEach(k => $(k+'t').addEventListener('click', () => { P[k] = !P[k]; syncControls(); draw(false); }));
 const closeMenu = () => { $('menu').classList.remove('open'); $('menub').setAttribute('aria-expanded', 'false'); };
 $('menub').addEventListener('click', e => { e.stopPropagation(); const o = $('menu').classList.toggle('open'); $('menub').setAttribute('aria-expanded', o); });
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) closeMenu(); });
@@ -666,14 +680,14 @@ async function offer(name, data, fallback){
   fallback();
 }
 const fname = (g, ext) => `farmland-${seed}${g ? '-guide' : ''}.${ext}`;
-function svgText(g){ return '<?xml version="1.0" encoding="UTF-8"?>\n' + render(M, {guide: g, seed}).replace('<svg ', '<svg width="' + (g ? 90 : 80) + 'cm" height="' + (g ? 90 : 80) + 'cm" '); }
+function svgText(g){ return '<?xml version="1.0" encoding="UTF-8"?>\n' + render(M, {guide: g, seed, outline: P.outline}).replace('<svg ', '<svg width="' + (g ? 90 : 80) + 'cm" height="' + (g ? 90 : 80) + 'cm" '); }
 async function copy(t){ try { await navigator.clipboard.writeText(t); toast('SVG copied'); } catch (e) { toast('Copy was blocked here'); } }
 function pngBlob(g){
   return new Promise((res, rej) => {
     const px = 4000, img = new Image();
     img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(img, 0, 0, px, px); c.toBlob(b => b ? res(b) : rej(), 'image/png'); };
     img.onerror = rej;
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(render(M, {guide: g, seed, px}));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(render(M, {guide: g, seed, px, outline: P.outline}));
   });
 }
 const showPng = b => { $('mimg').src = URL.createObjectURL(b); $('modal').classList.add('on'); };
