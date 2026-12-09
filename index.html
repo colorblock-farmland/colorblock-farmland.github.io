@@ -407,7 +407,7 @@ function generate(P, seed){
     const Y = sd === 't' ? f.y : f.y + f.h; return [f.x + R()*Math.max(0, f.w - d.w), Y - d.h*q];
   }
   const crosses = (x, y, w, h) => fields.some(F => { const ix = Math.min(x+w, F.x+F.w) - Math.max(x, F.x), iy = Math.min(y+h, F.y+F.h) - Math.max(y, F.y); return ix > 0 && iy > 0 && (ix < w - 1e-6 || iy < h - 1e-6); });
-  const XT = 0.62; let nX = 0, nAll = 0; // cross mode: ~62% of (non-orchard) elements cross a field edge
+  const XT = 0.33; let nX = 0, nAll = 0; // cross mode: ~33% of (non-orchard) elements cross a field edge
   function tryPlace(k, f, near, sigma){
     const d = dims(k), want = !INSIDE && (nX + 0.5) / (nAll + 1) < XT;
     for (let t = 0; t < 90; t++) {
