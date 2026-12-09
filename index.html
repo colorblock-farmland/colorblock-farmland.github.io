@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colorblock farmland generator</title>
+<meta name="claude:search" content="A generator for flat-color paintings of small houses and trees on a square grid of merged color fields. Set grid, field merging, colors, buildings, round trees, clover trees, cypresses and groves with round-knob sliders, then press Generate for a new composition and step back through earlier ones. Exports SVG or PNG and can overlay a numbered painting guide with a paint list. Like a quilt or a map of farmland seen from above.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm little tool for making paintings; thin dark-grey lines, small type, lots of white.
+   IDEA: a painter's desk window: the canvas on the left, a column of flat controls on the right.
+   PICTURE: the generated 80x80 painting itself, as large as the screen allows, on white paper.
+   COLOR and TYPE: blue-grey desk, white window, dark grey #393839 lines; Barlow everywhere, one tracking.
+   LAYOUT: painting + Generate left, controls column right, paint list below; stacked under 900px. */
+:root{color-scheme:light dark;
+ --desk:light-dark(#A9C6CD,#24343a);--win:light-dark(#FFFFFF,#151515);--ink:light-dark(#393839,#E4E4E2);
+ --mute:light-dark(#8f8f8c,#8d8d8a);--line:light-dark(#6c6c68,#d0d0cc);--btn:light-dark(#4f4f4c,#d0d0cc);--soft:light-dark(#e3e3e1,#2e2e2c);
+ --ok:light-dark(#1f9e72,#4fd1a0);--k:32px;--sw:1.5px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#F4F4F3,#0c0c0c);color:var(--ink);font:14px/20px "Host Grotesk",system-ui,sans-serif;letter-spacing:.02em;overflow-x:clip;min-height:100vh}
+button{font:inherit;letter-spacing:inherit;color:inherit}
+.win{background:var(--win);margin:clamp(10px,2.5vw,32px);border:var(--sw) solid var(--line);min-height:calc(100vh - 2*clamp(10px,2.5vw,32px) - 2*var(--sw))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:var(--sw) solid var(--line);position:relative;z-index:5}
+.brand{display:flex;align-items:center;gap:10px}.brand b{width:14px;height:14px;background:var(--ink);display:block}
+.tools{display:flex;align-items:center;gap:6px}
+.tb{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0 10px;min-height:38px;cursor:pointer;font-size:12.5px}
+.tb svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5}
+.tb .sw2{width:16px;height:16px;box-sizing:border-box;border:var(--sw) solid var(--line);position:relative;display:inline-block;flex:none}
+.tb[aria-pressed=true] .sw2{background:var(--btn);border-color:var(--btn)}
+.tb[aria-pressed=true] .sw2::after{content:"";position:absolute;left:4.5px;top:1.5px;width:3.5px;height:7.5px;border:solid var(--win);border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.menu{position:relative}
+.drop{position:absolute;right:0;top:calc(100% + 6px);background:var(--win);border:1px solid var(--line);min-width:220px;padding:6px 0;display:none;box-shadow:0 14px 30px -18px rgba(0,0,0,.4)}
+.menu.open .drop{display:block}
+.drop button{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;padding:0 14px;min-height:36px;cursor:pointer;font-size:13px;text-align:left}
+.drop button:hover{background:var(--soft)}
+.drop hr{border:0;border-top:1px solid var(--soft);margin:6px 0}
+.drop .m{color:var(--mute)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;align-items:start}
+.stage{padding:14px 18px 22px;position:sticky;top:0}
+.sheet{width:min(100%,calc(100vh - 190px));min-width:min(100%,300px);margin:0 auto;aspect-ratio:1;cursor:pointer}
+.sheet svg{display:block;width:100%;height:100%;letter-spacing:0}
+.bar{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px auto 0}
+.gen{display:flex;align-items:center;gap:10px;height:32px;padding:0 16px;border:0;border-radius:999px;background:var(--btn);color:var(--win);cursor:pointer;font-size:12.5px;transition:opacity .15s}
+.gen .dice{width:28px;height:28px;border-radius:50%;border:var(--sw) solid currentColor;display:grid;place-items:center}
+.gen .dice svg{width:16px;height:16px}
+.gen:hover{opacity:.85}.gen:active{opacity:.7}
+.circ{width:32px;height:32px;border-radius:50%;border:var(--sw) solid var(--line);background:var(--win);cursor:pointer;display:grid;place-items:center;padding:0}
+.circ svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
+.circ:disabled{border-color:var(--soft);color:var(--soft);cursor:default}
+.count{font-size:12px;color:var(--mute);min-width:4.5em;text-align:center}
+aside{padding:0 0 24px;border-left:var(--sw) solid var(--line);align-self:stretch}
+.sec{border-bottom:var(--sw) solid var(--line);padding:14px 20px 12px}
+.sec:last-child{border-bottom:0}
+.sec h2{font-size:13px;line-height:18px;font-weight:500;margin:0 0 8px}
+.lab{display:flex;align-items:flex-end;gap:8px;font-size:12.5px;line-height:18px;margin-bottom:8px}
+.lab .u{color:var(--mute)}
+.tb.opt{padding:0;min-height:28px;font-size:12.5px;margin-top:2px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;align-items:end}.trio .lab{justify-content:flex-start}
+.lab svg{flex:none}
+.sl{margin:0 0 10px;touch-action:none;outline:none}
+.sec>.sl:last-child{margin-bottom:5px}.pal{margin-bottom:5px}
+.tr{position:relative;height:var(--k);cursor:ew-resize;touch-action:none;margin:0 -3px}
+.sl,.tr,.knob,.lab,.gen,.circ,.tb,.sw,.ty{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tr::before,.tr::after{content:"";position:absolute;top:15px;height:2px;transform:scaleY(.75)}
+.tr::before{left:0;right:0;background:var(--soft)}
+.tr .on{position:absolute;left:0;top:15px;height:2px;transform:scaleY(.75);background:var(--line)}
+.knob{position:absolute;top:0;width:var(--k);height:var(--k);border-radius:50%;border:var(--sw) solid var(--line);background:var(--win);display:grid;place-items:center;font-size:11.5px;letter-spacing:.02em;padding-left:.02em;font-variant-numeric:tabular-nums}
+.sl:focus{outline:none}.sl:focus-visible .knob{background:var(--soft)}
+.pal{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0}.pal .sw{width:21px;height:21px}
+.sw{width:var(--k);height:var(--k);flex:none;border:0;border-radius:50%;cursor:pointer;padding:0;transition:transform .12s}
+.sw.off{transform:scale(.4);opacity:.35}
+.types{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:flex-end;gap:0;margin:8px 0 12px}
+.ty{background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:flex-end}
+.ty svg{display:block}
+.ty[aria-pressed=false]{opacity:.2}
+.trio .lab{cursor:pointer}.trio .sl.off .lab svg{opacity:.2}.trio .sl.off .tr{opacity:.35;pointer-events:none}
+.ho{overflow:visible}.ho .f{fill:var(--win)}.ho .s{stroke:var(--line);stroke-width:var(--sw);vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.hint{font-size:12px;line-height:16px;color:var(--mute);margin:6px 0 0}
+.sw:focus-visible,.ty:focus-visible,button:focus-visible,.sheet:focus-visible{outline:1.5px solid var(--line);outline-offset:2px}
+.list{padding:18px 18px 20px;border-top:var(--sw) solid var(--line)}.list .cols>div>p:last-child{margin-bottom:0}
+.list h2{font-size:13px;font-weight:500;margin:0 0 10px;line-height:20px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 36px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{font-weight:400;color:var(--mute);text-align:left;border-bottom:1px solid var(--line);padding:5px 6px 5px 0}
+td{border-bottom:1px solid var(--soft);padding:6px 6px 6px 0;vertical-align:middle}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+.tag{display:inline-block;font-size:11px;background:#393839;color:#fff;padding:0 5px;margin-right:6px}
+.mute{color:var(--mute)}
+p.mute{font-size:12.5px}
+.modal{position:fixed;inset:0;background:rgba(20,30,34,.6);display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+.modal.on{display:flex}
+.modal div{background:var(--win);padding:16px;max-width:min(92vw,700px);text-align:center;border:1px solid var(--line)}
+.modal img{max-width:100%;max-height:70vh;display:block;margin:0 auto 10px}
+.modal button{border:var(--sw) solid var(--line);background:none;padding:8px 18px;border-radius:999px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--win);border:1px solid var(--line);padding:8px 14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+#meas{position:absolute;width:0;height:0;visibility:hidden}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.stage{position:static;border-bottom:var(--sw) solid var(--line)}aside{border-left:0}.sheet{width:100%}.bar{flex-wrap:wrap}}
+@media(max-width:560px){.brand{font-size:12px}.tb .tl{display:none}}
+@media(prefers-reduced-motion:reduce){.sw,.gen,.tb .sw2::after{transition:none}}
+:root{--cur:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22%3E%3Ccircle cx=%2210%22 cy=%2210%22 r=%225.5%22 fill=%22%234f4f4c%22 stroke=%22white%22 stroke-width=%222%22/%3E%3C/svg%3E") 10 10, default;--cur-p:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22%3E%3Cpath d=%22M3 11 L12 3 L21 11 L21 21 L3 21 Z%22 fill=%22%234f4f4c%22 stroke=%22white%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Crect x=%2210%22 y=%2214%22 width=%224%22 height=%227%22 fill=%22white%22/%3E%3C/svg%3E") 12 12, pointer;--cur-ew:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2220%22%3E%3Cpath d=%22M2 10 L7 5.5 L7 14.5 Z M26 10 L21 5.5 L21 14.5 Z%22 fill=%22%234f4f4c%22 stroke=%22white%22 stroke-width=%221.5%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2214%22 cy=%2210%22 r=%225%22 fill=%22%234f4f4c%22 stroke=%22white%22 stroke-width=%222%22/%3E%3C/svg%3E") 14 10, ew-resize}
+html,body{cursor:var(--cur)}
+button,[role=button],.sheet,.sw,.ty,.tb,.trio .lab,.drop button{cursor:var(--cur-p)!important}
+.tr{cursor:var(--cur-ew)!important}.circ:disabled{cursor:var(--cur)!important}
+/* motion */
+.sheet .fd{animation:fdIn .5s ease-out both;animation-delay:var(--d)}
+.sheet .it{animation:itIn .55s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:var(--d);transform-box:fill-box;transform-origin:50% 100%}
+@keyframes fdIn{from{opacity:0}}
+@keyframes itIn{from{opacity:0;transform:scale(.2) translateY(30%)}}
+.sw,.ty,.trio .lab svg,.circ,.gen,.knob,.tb .sw2{transition:transform .2s cubic-bezier(.2,.9,.3,1.4),background-color .15s,opacity .15s,border-color .15s}
+.sw:not(.off):hover{transform:scale(1.18)}.sw.off:hover{transform:scale(.55)}
+.ty:hover{transform:translateY(-3px)}
+.trio .lab:hover svg{transform:translateY(-3px)}
+.circ:not(:disabled):hover{background:var(--soft)}
+.gen:hover{transform:scale(1.04)}.gen:active{transform:scale(.97)}
+.tr:hover .knob,.sl:focus-visible .knob{transform:scale(1.08)}
+.tb:hover .sw2{transform:scale(1.12)}
+@media(prefers-reduced-motion:reduce){.sheet .fd,.sheet .it{animation:none}.sw,.ty,.trio .lab svg,.circ,.gen,.knob,.tb .sw2{transition:none}}
+
+/* Reel view: the whole app scaled into a centred 9:16 frame for screen recording */
+body.reel{background:#EBEBE9;height:100vh;overflow:hidden;display:grid;place-items:center}
+body.reel #reel{width:var(--fw);height:var(--fh);background:light-dark(#F4F4F3,#0c0c0c);position:relative;overflow:hidden}
+body.reel .win{position:absolute;left:50%;top:var(--rt,4%);width:1180px;margin:0;min-height:0;transform:translateX(-50%) scale(var(--rs));transform-origin:50% 0}
+body.reel .stage{position:static;padding:20px 20px 18px}body.reel .sheet{width:var(--sheetw,100%);min-width:0}body.reel aside{padding-bottom:0}body.reel aside .sec:last-child{border-bottom:0}
+body.reel #reel{transform:translate(var(--px,0px),var(--py,0px)) scale(var(--rz,1));transform-origin:50% 50%}
+.zoom{display:none}body.reel .zoom{display:flex;position:fixed;right:14px;bottom:14px;gap:6px;z-index:20}
+.zoom button{width:32px;height:32px;border-radius:50%;border:var(--sw) solid var(--line);background:var(--win);color:var(--ink);font:inherit;font-size:15px;display:grid;place-items:center;padding:0}
+.zoom button:hover{background:var(--soft)}
+</style>
+</head>
+<body>
+<div id="reel"><div class="win">
+ <div class="top">
+  <div class="brand">COLORBLOCK FARMLAND GENERATOR</div>
+  <div class="tools">
+   <div class="menu" id="menu">
+    <button class="tb" id="menub" aria-haspopup="true" aria-expanded="false">Output <svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4"/></svg></button>
+    <div class="drop" role="menu">
+     <button id="x-svg" role="menuitem">SVG <span class="m">80 × 80 cm</span></button>
+     <button id="x-svgg" role="menuitem">SVG with guide</button>
+     <button id="x-png" role="menuitem">PNG <span class="m">4000 px</span></button>
+     <button id="x-pngg" role="menuitem">PNG with guide</button>
+     <hr>
+     <button id="x-copy" role="menuitem">Copy SVG code</button>
+     <button id="reelt" role="menuitem">Reel view 9:16</button>
+     <button id="resett" role="menuitem">Reset settings</button>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="wrap">
+  <section class="stage">
+   <div class="sheet" id="sheet" role="button" tabindex="0" title="Click for a new painting" aria-label="Generated painting. Click for a new one."></div>
+   <div class="bar">
+    <button class="circ" id="prev" aria-label="Previous painting"><svg viewBox="0 0 14 14"><path d="M9 2L4 7l5 5"/></svg></button>
+    <button class="gen" id="go">Generate</button>
+    <button class="circ" id="next" aria-label="Next painting"><svg viewBox="0 0 14 14"><path d="M5 2l5 5-5 5"/></svg></button>
+    <button class="tb" id="guidet" aria-pressed="false"><span class="sw2"></span>Painting guide</button>
+   </div>
+  </section>
+  <aside>
+   <div class="sec"><h2>Fields</h2>
+    <div class="sl" data-k="grid" data-min="3" data-max="12"><div class="lab">Grid <span class="u" data-u></span></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
+    <div class="sl" data-k="merge" data-min="0" data-max="100"><div class="lab">Merged fields <span class="u">%</span></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
+    <button class="tb opt" id="crosst" aria-pressed="false"><span class="sw2"></span>Cross edges</button>
+   </div>
+   <div class="sec"><h2>Colors</h2><div class="pal" id="pal"></div></div>
+   <div class="sec"><h2>Buildings</h2>
+    <div class="sl" data-k="houses" data-min="0" data-max="20"><div class="lab">Number of buildings</div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
+    <div class="types" id="types"></div>
+    <button class="tb opt" id="mirrort" aria-pressed="false"><span class="sw2"></span>Mirror some</button>
+   </div>
+   <div class="sec"><h2>Trees</h2>
+    <div class="trio">
+    <div class="sl" data-k="peanut" data-min="0" data-max="100"><div class="lab" data-icon="peanutL" aria-label="Round trees"></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
+    <div class="sl" data-k="trefoil" data-min="0" data-max="80"><div class="lab" data-icon="trefoilL" aria-label="Clover trees"></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
+    <div class="sl" data-k="cypress" data-min="0" data-max="24"><div class="lab" data-icon="cypress" aria-label="Cypresses"></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
+    </div>
+    <div style="display:flex;gap:24px;margin:-4px 0 6px"><button class="tb opt" id="overlapt" aria-pressed="false" style="margin:0"><span class="sw2"></span>Overlap</button><button class="tb opt" id="orchardt" aria-pressed="true" style="margin:0"><span class="sw2"></span>Orchard</button></div>
+    <div class="sl" data-k="grove" data-min="0" data-max="100"><div class="lab">Groves <span class="u">scattered to clustered, %</span></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
+   </div>
+  </aside>
+ </div>
+ <section class="list" id="list"></section>
+</div></div>
+<div class="modal" id="modal"><div><img id="mimg" alt="Exported painting"><p style="margin:0 0 10px">Right-click or long-press the image to save it.</p><button id="mclose">Close</button></div></div>
+<div class="zoom" aria-label="Zoom"><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit" style="width:auto;padding:0 12px;border-radius:999px;font-size:12.5px">Fit</button><button id="zin" aria-label="Zoom in">+</button></div>
+<div class="toast" id="toast"></div>
+<svg id="meas" aria-hidden="true"></svg>
+<script>
+{
+// Paula's shapes from artboard 3 ("MAXI PAINTING_Artboard 1_numbered.svg"), original coordinates (28.3465 units = 1 cm)
+const PATHS = {"peanutL": "M826,1244.23c.14,15.72-14.11,28.69-30.61,28.19-19.12-.12-33.44-17.95-28.5-35.32,1.42-5.61,5.37-10.62,5.95-16.39.64-6.74-3.34-13.22-2.6-20.02.76-13.88,14.88-24.61,29.48-22.4,4.56.6,8.91,2.38,12.47,5.08,7.31,5.44,10.87,14.68,9.17,23.37-.64,3.75-2.07,7.37-2.34,11.17-.6,6.19,3.36,11.43,5.4,17.13,1.05,2.93,1.59,6.02,1.58,9.12v.07Z", "peanutS": "M662.56,2178.71c.1,12.6-11.32,22.99-24.55,22.6-15.33-.1-26.82-14.4-22.85-28.32,1.14-4.5,4.3-8.51,4.76-13.15.52-5.4-2.67-10.59-2.07-16.05.6-11.13,11.93-19.73,23.63-17.96,3.66.48,7.14,1.91,10,4.08,5.86,4.36,8.72,11.77,7.35,18.74-.51,3-1.66,5.91-1.88,8.95-.48,4.96,2.7,9.16,4.33,13.73.85,2.35,1.28,4.83,1.28,7.31v.07Z", "trefoilL": "M1389.05,780.46c.17,17.28-18.05,29.33-33.85,22.74-2.88-1.09-5.6-3.34-8.76-3.27-3.31.08-6.15,2.67-9.95,3.82-2.94.97-6.08,1.37-9.18,1.19-16.84-.56-28.18-19.37-21.05-34.61,2-4.54,5.38-8.34,9.56-10.95,4.01-2.26,6.13-5.04,6.12-9.87.13-3.07.7-6.26,1.9-9.11,10.58-24.57,46.65-17.54,47.41,9.11-.03,5.24,2.41,7.77,6.6,10.19,6.82,4.34,11.23,12.36,11.2,20.56v.2Z", "trefoilS": "M1627.58,788.62c.13,13.83-14.46,23.49-27.11,18.21-2.31-.87-4.49-2.67-7.01-2.62-2.66.06-4.93,2.14-7.97,3.06-2.36.78-4.87,1.1-7.35.96-13.49-.46-22.57-15.52-16.86-27.72,1.6-3.63,4.31-6.68,7.66-8.77,3.21-1.81,4.91-4.03,4.9-7.9.1-2.46.56-5.02,1.52-7.3,8.47-19.67,37.35-14.04,37.96,7.3-.02,4.19,1.93,6.22,5.29,8.16,5.45,3.47,8.99,9.9,8.97,16.46v.16Z", "cypress": "M1891.7,605.68c-.81,6.57-3.28,12.77-7.02,17.79-4.65,6.24-12.26,8.81-19.25,7.92-8.1-1.03-14.05-6.54-17.61-14.87-.98-2.29-1.74-4.7-2.28-7.18q-.39-1.81-.62-3.66c-4.18-34.14,8.79-77.74,21.65-111.33.59-1.5,1.17-3,1.75-4.45.56,1.45,1.14,2.95,1.73,4.45C1882.91,527.94,1895.88,571.54,1891.7,605.68Z"};
+const T = {
+  // houses: artboards 5-11 of CUADRO CASITAS HABITACION MAXI.ai (12 x 12 cm artboards, pt units)
+  cottage: {kind:'house', name:'Tall cottage', detail:'side', orig:{wall:'#f6c8ab',side:'#d9c5a9',roof:'#a26327'}, parts:[['path',"M 182.08 198.62 L 182.08 239.94 L 98.96 239.94 L 98.96 198.62 L 140.52 99.37 Z M 182.08 198.62",'wall'],['path',"M 240.34 239.94 L 182.08 239.94 L 182.08 198.62 L 240.34 198.62 Z M 240.34 239.94",'side'],['path',"M 138.45 97.99 C 138.50 97.92 138.55 97.85 138.61 97.78 C 138.54 97.87 138.47 97.96 138.40 98.07 C 138.42 98.04 138.43 98.02 138.45 97.99",'roof'],['path',"M 127.20 239.94 L 149.89 239.94 L 149.89 198.61 L 127.20 198.61 Z M 127.20 239.94",'side'],['path',"M 98.00 200.91 C 99.28 201.45 100.73 200.85 101.26 199.58 L 139.59 108.05 C 139.94 107.23 141.11 107.23 141.45 108.05 L 179.78 199.58 C 180.18 200.53 181.11 201.11 182.09 201.11 L 240.35 201.11 C 241.17 201.11 241.96 200.69 242.42 200 C 242.88 199.31 242.97 198.42 242.64 197.65 L 201.08 98.41 C 200.69 97.48 199.78 96.87 198.78 96.87 L 140.52 96.87 C 140.25 96.87 139.98 96.92 139.73 97.01 C 139.66 97.03 139.57 97.06 139.5 97.10 C 139.26 97.20 139.05 97.34 138.87 97.51 C 138.79 97.58 138.72 97.66 138.64 97.74 C 138.64 97.75 138.62 97.76 138.61 97.78 C 138.54 97.87 138.47 97.96 138.40 98.07 C 138.34 98.17 138.28 98.29 138.23 98.41 L 138.13 98.66 L 96.66 197.65 C 96.13 198.93 96.73 200.38 98.00 200.91",'roof']]},
+  blueroof: {kind:'house', name:'Small house', detail:'side', orig:{wall:'#e0a090',side:'#f6c8ab',roof:'#48596f'}, parts:[['path',"M 205.73 168.69 L 205.73 239.94 L 98.96 239.94 L 98.96 168.69 L 152.35 99.37 Z M 205.73 168.69",'wall'],['path',"M 240.34 168.69 L 240.34 239.94 L 205.73 239.94 L 205.73 168.69 Z M 240.34 168.69",'side'],['path',"M 141.00 209.60 L 163.69 209.60 L 163.69 186.97 L 141.00 186.97 Z M 141.00 209.60",'side'],['path',"M 141.00 171.62 L 163.69 171.62 L 163.69 148.99 L 141.00 148.99 Z M 141.00 171.62",'side'],['path',"M 242.59 169.78 C 242.17 170.64 241.30 171.19 240.35 171.19 L 205.73 171.19 C 205.62 171.19 205.51 171.17 205.40 171.16 C 205.23 171.14 205.05 171.10 204.89 171.03 C 204.63 170.94 204.39 170.81 204.16 170.62 C 204.08 170.56 204.01 170.50 203.94 170.43 C 203.87 170.36 203.82 170.29 203.76 170.21 L 153.22 104.60 C 152.78 104.03 151.91 104.03 151.46 104.60 L 100.94 170.21 C 100.10 171.30 98.54 171.50 97.44 170.67 C 96.35 169.83 96.14 168.26 96.99 167.17 L 150.29 97.97 L 150.38 97.85 C 150.44 97.77 150.50 97.70 150.57 97.63 C 150.70 97.50 150.85 97.37 151.01 97.27 C 151.07 97.23 151.12 97.19 151.19 97.16 C 151.32 97.10 151.44 97.04 151.57 97.00 C 151.62 96.98 151.68 96.96 151.75 96.95 C 151.94 96.90 152.14 96.87 152.35 96.87 L 185.67 96.87 C 186.44 96.87 187.16 97.23 187.62 97.83 L 242.30 167.15 C 242.90 167.89 243.01 168.92 242.59 169.78",'roof']]},
+  house: {kind:'house', name:'House', detail:'side', orig:{wall:'#d9c5a9',side:'#f6c8ab',roof:'#692d24'}, parts:[['path',"M 182.09 170.19 L 182.09 240.26 C 182.09 240.77 181.67 241.19 181.17 241.19 L 99.89 241.19 C 99.38 241.19 98.96 240.77 98.96 240.26 L 98.96 170.19 C 98.96 170.03 99.01 169.86 99.10 169.72 L 139.74 101.94 C 140.09 101.34 140.96 101.34 141.32 101.94 L 181.96 169.72 C 182.05 169.86 182.09 170.03 182.09 170.19",'wall'],['path',"M 240.35 170.86 L 240.35 240.26 C 240.35 240.77 239.93 241.19 239.42 241.19 L 183.01 241.19 C 182.50 241.19 182.09 240.77 182.09 240.26 L 182.09 170.86 C 182.09 170.35 182.50 169.94 183.01 169.94 L 239.42 169.94 C 239.93 169.94 240.35 170.35 240.35 170.86",'side'],['path',"M 151.87 200.78 L 151.87 240.26 C 151.87 240.78 151.46 241.19 150.95 241.19 L 130.10 241.19 C 129.60 241.19 129.18 240.78 129.18 240.26 L 129.18 200.78 C 129.18 200.28 129.60 199.86 130.10 199.86 L 150.95 199.86 C 151.46 199.86 151.87 200.28 151.87 200.78",'side'],['path',"M 242.52 171.17 C 242.07 171.94 241.24 172.43 240.34 172.43 L 182.09 172.43 C 181.77 172.43 181.44 172.37 181.14 172.25 C 180.95 172.17 180.78 172.07 180.61 171.94 C 180.35 171.76 180.13 171.51 179.95 171.22 L 141.32 106.79 C 140.96 106.19 140.10 106.19 139.74 106.79 L 101.10 171.22 C 100.64 172.01 99.81 172.43 98.96 172.43 C 98.53 172.43 98.09 172.32 97.68 172.08 C 96.50 171.37 96.11 169.84 96.82 168.66 L 138.36 99.39 L 138.39 99.33 C 138.40 99.33 138.41 99.31 138.41 99.30 C 138.47 99.22 138.52 99.14 138.58 99.07 C 138.65 98.99 138.72 98.91 138.80 98.83 C 138.85 98.77 138.92 98.71 139.01 98.65 C 139.05 98.61 139.10 98.57 139.16 98.54 C 139.21 98.51 139.26 98.48 139.30 98.45 C 139.67 98.24 140.09 98.12 140.53 98.12 L 198.25 98.12 C 199.46 98.12 200.57 98.75 201.19 99.78 L 242.49 168.66 C 242.95 169.43 242.96 170.39 242.52 171.17",'roof']]},
+  barn: {kind:'house', name:'Barn', detail:'side', orig:{wall:'#dca73e',side:'#a26327',roof:'#f4ebdc'}, parts:[['path',"M 205.73 138.76 L 205.73 239.94 L 98.96 239.94 L 98.96 138.76 L 152.35 99.37 Z M 205.73 138.76",'wall'],['path',"M 240.34 138.76 L 240.34 239.94 L 205.73 239.94 L 205.73 138.76 Z M 240.34 138.76",'side'],['path',"M 141.00 174.25 L 163.69 174.25 L 163.69 151.62 L 141.00 151.62 Z M 141.00 174.25",'side'],['path',"M 242.72 139.53 C 242.38 140.56 241.42 141.26 240.35 141.26 L 205.73 141.26 C 205.48 141.26 205.21 141.22 204.96 141.14 C 204.89 141.11 204.80 141.08 204.74 141.05 C 204.57 140.98 204.41 140.88 204.25 140.77 L 153.72 103.48 C 152.90 102.88 151.79 102.88 150.97 103.48 L 100.44 140.77 C 99.33 141.59 97.77 141.35 96.95 140.24 C 96.14 139.14 96.37 137.58 97.48 136.76 L 150.86 97.37 L 150.87 97.36 C 150.90 97.34 150.94 97.31 150.97 97.30 C 151.16 97.16 151.36 97.07 151.57 97.00 C 151.65 96.97 151.73 96.95 151.81 96.94 C 151.99 96.89 152.17 96.87 152.35 96.87 L 185.67 96.87 C 186.19 96.87 186.70 97.04 187.13 97.35 L 241.80 136.74 C 242.68 137.37 243.05 138.5 242.72 139.53",'roof'],['path',"M 150.97 97.30 C 151.16 97.16 151.36 97.06 151.57 97.00 C 151.36 97.07 151.16 97.16 150.97 97.30",'roof']]},
+  farmhouse: {kind:'house', name:'Long farmhouse', detail:'wall', orig:{wall:'#f6c8ab',side:'#e0a090',roof:'#ba6b5e'}, parts:[['path',"M 122.15 168.69 L 122.15 239.94 L 69.04 239.94 L 69.04 168.69 L 95.60 99.37 Z M 122.15 168.69",'wall'],['path',"M 270.27 239.94 L 122.16 239.94 L 122.16 168.69 L 270.27 168.69 Z M 270.27 239.94",'side'],['path',"M 272.32 170.11 C 271.85 170.79 271.08 171.19 270.27 171.19 L 122.16 171.19 C 122.03 171.19 121.91 171.17 121.78 171.16 C 121.65 171.14 121.53 171.10 121.41 171.07 C 121.36 171.05 121.31 171.03 121.26 171.01 C 121.08 170.94 120.91 170.85 120.76 170.76 C 120.65 170.69 120.55 170.61 120.46 170.52 C 120.37 170.44 120.29 170.35 120.21 170.25 L 120.20 170.24 C 120.04 170.04 119.91 169.82 119.82 169.58 L 96.27 108.10 C 96.04 107.48 95.16 107.48 94.93 108.10 L 71.36 169.58 C 70.98 170.58 70.03 171.19 69.04 171.19 C 68.74 171.19 68.44 171.14 68.14 171.01 C 66.86 170.53 66.21 169.08 66.70 167.79 L 93.27 98.48 C 93.30 98.41 93.32 98.35 93.35 98.28 C 93.41 98.17 93.48 98.07 93.55 97.96 C 93.55 97.95 93.56 97.95 93.56 97.95 C 93.60 97.87 93.67 97.79 93.74 97.72 C 93.80 97.64 93.87 97.57 93.94 97.50 L 93.96 97.49 C 94.09 97.37 94.25 97.27 94.41 97.18 C 94.41 97.17 94.42 97.16 94.44 97.16 C 94.50 97.12 94.56 97.10 94.62 97.07 C 94.69 97.04 94.77 97.01 94.85 96.99 C 94.96 96.95 95.08 96.92 95.20 96.91 C 95.33 96.88 95.46 96.87 95.60 96.87 L 244.04 96.87 C 245.08 96.87 246.01 97.52 246.38 98.48 L 272.60 167.80 C 272.89 168.57 272.79 169.43 272.32 170.11",'roof'],['path',"M 164.80 215.66 L 142.11 215.66 L 142.11 192.96 L 164.80 192.96 Z M 164.80 215.66",'wall'],['path',"M 207.56 215.66 L 184.87 215.66 L 184.87 192.96 L 207.56 192.96 Z M 207.56 215.66",'wall'],['path',"M 250.32 215.66 L 227.63 215.66 L 227.63 192.96 L 250.32 192.96 Z M 250.32 215.66",'wall']]},
+  church: {kind:'house', name:'Church farm', detail:'side', orig:{wall:'#f4ebdc',side:'#d4d9e8',roof:'#d9c5a9'}, parts:[['path',"M 302.12 223.99 L 302.12 278.36 L 218.73 278.36 L 218.73 223.99 Z M 302.12 223.99",'side'],['path',"M 255.60 115.28 L 255.60 169.65 L 172.21 169.65 L 172.21 115.28 Z M 255.60 115.28",'side'],['path',"M 33.62 224.60 L 33.62 278.37 L 218.74 278.37 L 218.74 224.60 L 218.23 224.00 L 216.87 222.40 L 172.70 170.05 L 172.21 170.05 L 172.21 115.48 L 170.35 113.29 L 126.18 60.94 L 82.01 113.29 L 80.14 115.48 L 80.14 170.05 L 35.48 222.40 L 34.12 224.00 Z M 33.62 224.60",'wall'],['path',"M 218.23 224.00 L 218.74 224.60 L 218.74 224.00 Z M 218.23 224.00",'wall'],['path',"M 169.95 168.60 C 169.54 169.48 169.68 170.52 170.31 171.26 L 216.34 225.60 C 216.82 226.16 217.51 226.49 218.25 226.49 L 301.41 226.49 C 302.39 226.49 303.26 225.92 303.67 225.04 C 304.08 224.16 303.94 223.12 303.32 222.38 L 257.28 168.03 C 256.80 167.48 256.11 167.16 255.37 167.16 L 172.21 167.16 C 171.23 167.16 170.35 167.71 169.95 168.60",'roof'],['path',"M 78.52 117.19 C 78.99 117.58 79.57 117.78 80.14 117.78 C 80.85 117.78 81.55 117.48 82.05 116.89 L 125.27 65.86 C 125.75 65.30 126.61 65.30 127.08 65.86 L 170.31 116.89 C 170.78 117.45 171.47 117.78 172.21 117.78 L 255.37 117.78 C 256.35 117.78 257.23 117.21 257.64 116.33 C 258.05 115.45 257.91 114.41 257.28 113.67 L 211.25 59.32 C 210.76 58.76 210.08 58.44 209.34 58.44 L 126.17 58.44 C 126.06 58.44 125.94 58.46 125.82 58.48 C 125.74 58.48 125.67 58.5 125.59 58.53 C 125.52 58.53 125.46 58.55 125.39 58.57 C 125.07 58.67 124.77 58.84 124.51 59.08 C 124.43 59.14 124.37 59.21 124.30 59.29 C 124.29 59.30 124.28 59.31 124.27 59.32 L 78.23 113.67 C 77.35 114.73 77.48 116.29 78.52 117.19",'roof'],['path',"M 114.83 278.37 L 137.52 278.37 L 137.52 237.04 L 114.83 237.04 Z M 114.83 278.37",'side'],['path',"M 114.86 115.28 C 114.86 121.53 119.92 126.59 126.17 126.59 C 132.42 126.59 137.48 121.53 137.48 115.28 C 137.48 109.03 132.42 103.97 126.17 103.97 C 119.92 103.97 114.86 109.03 114.86 115.28",'side']]},
+  silo: {kind:'house', name:'Silo', detail:'side', orig:{wall:'#f9e2c0',side:'#ba6b5e',roof:'#f6c8ab'}, parts:[['path',"M 228.46 55.00 L 179.49 114.59 L 179.49 284.31 L 228.46 284.31",'side'],['path',"M 110.85 114.59 L 110.85 284.31 L 179.49 284.31 L 179.49 114.59 Z M 110.85 114.59",'wall'],['path',"M 133.86 155 C 133.86 161.24 138.92 166.30 145.17 166.30 C 151.42 166.30 156.48 161.24 156.48 155 C 156.48 148.75 151.42 143.68 145.17 143.68 C 138.92 143.68 133.86 148.75 133.86 155",'side'],['path',"M 230.39 56.58 L 181.41 116.17 C 180.94 116.75 180.23 117.08 179.49 117.08 L 110.85 117.08 C 109.89 117.08 109.01 116.53 108.59 115.65 C 108.18 114.78 108.31 113.75 108.92 113.01 L 157.89 53.42 C 158.37 52.84 159.08 52.51 159.82 52.51 L 228.46 52.51 C 229.42 52.51 230.30 53.06 230.71 53.94 C 231.13 54.80 231.00 55.84 230.39 56.58",'roof'],['path',"M 179.49 117.08 C 178.93 117.08 178.37 116.90 177.91 116.52 C 176.84 115.64 176.69 114.07 177.56 113.01 L 226.53 53.42 C 227.40 52.35 228.97 52.20 230.04 53.07 C 231.10 53.95 231.26 55.52 230.38 56.58 L 181.42 116.17 C 180.92 116.77 180.21 117.08 179.49 117.08",'roof']]},
+  peanutL: {kind:'tree', group:'peanut', orig:{leaf:'#a26327'}, parts:[['rect',[791.39,1253.87,9.18,35.85],'trunk'],['path',PATHS.peanutL,'leaf']]},
+  peanutS: {kind:'tree', group:'peanut', orig:{leaf:'#d9c5a9'}, parts:[['rect',[634.8,2186.43,7.36,28.75],'trunk'],['path',PATHS.peanutS,'leaf']]},
+  trefoilL:{kind:'tree', group:'trefoil', orig:{leaf:'#f9e2c0'}, parts:[['rect',[1341.98,785.56,9.18,35.85],'trunk'],['path',PATHS.trefoilL,'leaf']]},
+  trefoilS:{kind:'tree', group:'trefoil', orig:{leaf:'#dca73e'}, parts:[['rect',[1589.88,792.7,7.35,28.71],'trunk'],['path',PATHS.trefoilS,'leaf']]},
+  cypress: {kind:'tree', group:'cypress', orig:{leaf:'#a26327'}, parts:[['rect',[1864.28,612.74,8.06,31.45],'trunk'],['path',PATHS.cypress,'leaf']]}
+};
+
+const U = 28.3465, CM = 80;
+const PAL = [
+ ['01','Off-white','#f4ebdc'],['02','Butter','#f9e2c0'],['03','Peach','#f6c8ab'],['04','Sand','#d9c5a9'],
+ ['05','Mist','#d4d9e8'],['06','Rose','#e0a090'],['07','Mustard','#dca73e'],['08','Terracotta','#ba6b5e'],
+ ['09','Caramel','#a26327'],['10','Red','#b52e25'],['11','Chocolate','#692d24'],['12','Slate','#48596f']];
+const TRUNK = '#393839', RED = '#b52e25';
+const HEX2 = Object.fromEntries(PAL.map(p => [p[2], p]));
+const HOUSES = ['cottage','blueroof','house','barn','farmhouse','church','silo'];
+const DEF = {grid:8, merge:60, big:2, balance:true, neigh:true, pal:PAL.map(()=>true), ncol:12,
+  houses:6, types:HOUSES.slice(), hcol:'remix', mirror:false, red:false,
+  peanut:28, trefoil:24, orchard:true, cypress:3, grove:55, tcol:'mixed',
+  scale:100, gap:40, inside:true, overlap:false, cross:false, guide:false};
+const $ = id => document.getElementById(id);
+const lum = h => { const n = parseInt(h.slice(1),16); return (0.299*(n>>16) + 0.587*(n>>8&255) + 0.114*(n&255))/255; };
+const isDark = h => lum(h) < 0.5;
+function hashSeed(s){ let h = 2166136261>>>0; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h>>>0; }
+function rngFrom(seed){ let a = hashSeed(seed); return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a>>>15, 1 | a); t = t + Math.imul(t ^ t>>>7, 61 | t) ^ t; return ((t ^ t>>>14)>>>0)/4294967296; }; }
+
+/* ---------- shapes ---------- */
+function partSVG(p, c){
+  const [tag, g, role] = p, f = c[role] || '#000';
+  if (tag === 'polygon') return `<polygon points="${g}" fill="${f}"/>`;
+  if (tag === 'rect') return `<rect x="${g[0]}" y="${g[1]}" width="${g[2]}" height="${g[3]}" fill="${f}"/>`;
+  if (tag === 'round') return `<rect x="${g[0]}" y="${g[1]}" width="${g[2]}" height="${g[3]}" rx="${g[2]/2}" fill="${f}"/>`;
+  if (tag === 'path') return `<path d="${g}" fill="${f}"/>`;
+  const st = `stroke="${f}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"`;
+  if (tag === 'lip') return `<polyline points="${g}" fill="none" ${st}/>`;
+  if (tag === 'fillstroke') return `<polyline points="${g}" fill="${f}" ${st}/>`;
+  return '';
+}
+function shapeSVG(t, c){ return T[t].parts.map(p => partSVG(p, c)).join(''); }
+const BB = {};
+{ const m = $('meas');
+  for (const k in T) {
+    const t = T[k], c = Object.assign({trunk:TRUNK, detail:'#000'}, t.orig);
+    m.innerHTML = `<g>${shapeSVG(k, c)}</g>`;
+    const b = m.firstChild.getBBox(), pad = 0;
+    BB[k] = {x:b.x-pad, y:b.y-pad, w:b.width+2*pad, h:b.height+2*pad};
+  }
+  m.innerHTML = ''; }
+function origColors(k){ const t = T[k]; const c = Object.assign({trunk:TRUNK}, t.orig); if (t.kind === 'house') c.detail = c[t.detail]; return c; }
+
+/* ---------- generator ---------- */
+function generate(P, seed){
+  const R = rngFrom(seed), ri = (a,b) => a + Math.floor(R()*(b-a+1)), pick = a => a[Math.floor(R()*a.length)];
+  const shuffle = a => { for (let i = a.length-1; i > 0; i--) { const j = Math.floor(R()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+  const N = P.grid, tile = CM/N, m = P.merge/100, warn = [];
+  // 1. fields
+  const own = Array.from({length:N}, () => Array(N).fill(-1)), fields = [];
+  const free = (x,y,w,h) => { if (x+w > N || y+h > N) return false; for (let j=y;j<y+h;j++) for (let i=x;i<x+w;i++) if (own[j][i] >= 0) return false; return true; };
+  const put = (x,y,w,h) => { const id = fields.length; fields.push({gx:x,gy:y,gw:w,gh:h}); for (let j=y;j<y+h;j++) for (let i=x;i<x+w;i++) own[j][i] = id; };
+  const bigN = m > 0.05 ? Math.round(m*3.4) : 0, bigMax = Math.max(2, Math.round(N*(0.28 + 0.27*m))), bigMin = Math.max(2, Math.round(bigMax*0.6));
+  for (let b = 0; b < bigN; b++) for (let tries = 0; tries < 60; tries++) {
+    const w = ri(bigMin, bigMax), h = Math.max(1, Math.min(N, w + ri(-1,1))), x = ri(0, N-w), y = ri(0, N-h);
+    if (w < N && free(x,y,w,h)) { put(x,y,w,h); break; }
+  }
+  const span = Math.max(1, Math.round(1 + m*Math.max(1, N/3)));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (own[y][x] < 0) {
+    let w = 1 + Math.floor(Math.pow(R(), 1.6 - m) * span), h = 1 + Math.floor(Math.pow(R(), 1.6 - m) * span);
+    if (R() < 0.35*m) { if (R() < .5) w = Math.min(N, w*2); else h = Math.min(N, h*2); }
+    while (!free(x,y,w,h)) { if (w >= h && w > 1) w--; else if (h > 1) h--; else w--; }
+    put(x,y,Math.max(1,w),Math.max(1,h));
+  }
+  for (const f of fields) { f.x = f.gx*tile; f.y = f.gy*tile; f.w = f.gw*tile; f.h = f.gh*tile; f.a = f.w*f.h; f.nb = new Set(); f.items = 0; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const a = own[y][x];
+    if (x+1 < N && own[y][x+1] !== a) { fields[a].nb.add(own[y][x+1]); fields[own[y][x+1]].nb.add(a); }
+    if (y+1 < N && own[y+1][x] !== a) { fields[a].nb.add(own[y+1][x]); fields[own[y+1][x]].nb.add(a); }
+  }
+  // 2. field colors
+  let enabled = PAL.filter((p,i) => P.pal[i]).map(p => p[2]);
+  if (enabled.length < 2) enabled = PAL.map(p => p[2]);
+  let used = shuffle(enabled.slice()).slice(0, Math.min(P.ncol, enabled.length));
+  if (P.balance && used.length >= 3) {
+    const d = used.filter(isDark).length, l = used.length - d;
+    const sw = (want) => { const c = enabled.find(h => isDark(h) === want && !used.includes(h)); if (c) { const i = used.findIndex(h => isDark(h) !== want); used[i] = c; } };
+    if (d === 0) sw(true); if (l === 0) sw(false);
+  }
+  const area = {}, qd = [0,0,0,0], qa = [0,0,0,0], half = CM/2;
+  used.forEach(c => area[c] = 0);
+  const quads = f => [[0,0],[1,0],[0,1],[1,1]].map(([qx,qy]) => {
+    const ox = Math.max(0, Math.min(f.x+f.w, (qx+1)*half) - Math.max(f.x, qx*half)), oy = Math.max(0, Math.min(f.y+f.h, (qy+1)*half) - Math.max(f.y, qy*half)); return ox*oy; });
+  const order = fields.map((f,i) => i).sort((a,b) => fields[b].a - fields[a].a + (R()-.5)*tile*tile*.5);
+  const target = CM*CM/used.length;
+  for (const i of order) {
+    const f = fields[i], q = quads(f), nbc = [...f.nb].map(j => fields[j].c).filter(Boolean);
+    let best = null, bs = Infinity;
+    for (const c of used) {
+      let s = area[c]/target + R()*0.6;
+      if (nbc.includes(c)) s += P.neigh ? 100 : 0.8;
+      for (const n of nbc) { const d = Math.abs(lum(n) - lum(c)); if (d < 0.1) s += 6 * (0.1 - d) / 0.1 + 2; }
+      if (P.balance) {
+        let pen = 0;
+        for (let k = 0; k < 4; k++) if (q[k]) {
+          const qArea = half*half, df = qd[k]/qArea, add = q[k]/qArea;
+          pen += isDark(c) ? Math.max(0, df + add - 0.42) : Math.max(0, (qa[k]-qd[k])/qArea + add - 0.72);
+        }
+        s += pen*3;
+        if (nbc.length && nbc.every(n => isDark(n) === isDark(c))) s += 0.35;
+      }
+      if (s < bs) { bs = s; best = c; }
+    }
+    f.c = best; area[best] += f.a;
+    q.forEach((v,k) => { qa[k] += v; if (isDark(best)) qd[k] += v; });
+  }
+  // 3. elements
+  const INSIDE = !P.cross;
+  const S = P.scale/100, gap = 0.2 + P.gap/100*1.2, items = [], boxes = [];
+  const dims = k => ({w: BB[k].w/U*S, h: BB[k].h/U*S});
+  const fieldAt = (x,y) => fields[own[Math.min(N-1, Math.max(0, Math.floor(y/tile)))][Math.min(N-1, Math.max(0, Math.floor(x/tile)))]];
+  const inset = 0.35;
+  function fits(x,y,w,h,kind,f){
+    if (x < inset || y < inset || x+w > CM-inset || y+h > CM-inset) return false;
+    if (INSIDE && f && (x < f.x+inset || y < f.y+inset || x+w > f.x+f.w-inset || y+h > f.y+f.h-inset)) return false;
+    for (const b of boxes) {
+      let g = (kind === 'house' || b.kind === 'house') ? gap*1.6 : gap;
+      let sx = 0, sy = 0;
+      if (kind === 'tree' && b.kind === 'tree') { g = 0; const o = P.overlap ? [0.62, 0.55] : [0.08, 0.06]; sx = Math.min(w, b.w)*o[0]; sy = Math.min(h, b.h)*o[1]; }
+      if (x < b.x+b.w+g-sx && x+w+g-sx > b.x && y < b.y+b.h+g-sy && y+h+g-sy > b.y) return false;
+    }
+    return true;
+  }
+  function add(k, x, y, colors, f, extra){
+    const d = dims(k), it = Object.assign({k, x, y, w:d.w, h:d.h, c:colors, kind:T[k].kind, f}, extra||{});
+    items.push(it); boxes.push({x, y, w:d.w, h:d.h, kind:it.kind}); if (f) f.items++;
+    return it;
+  }
+  // CONTRAST RULE: every color must stand clearly apart (in lightness) from what it sits on.
+  const CF = 0.22;          // element vs its field
+  function pickC(pool, avoid, cons){ // cons: [[hex, minDelta], ...]
+    const all = pool.filter(h => !avoid.includes(h));
+    const base = all.length ? all : PAL.map(p => p[2]).filter(h => !avoid.includes(h));
+    const ok = base.filter(h => cons.every(([b, d]) => Math.abs(lum(h) - lum(b)) >= d));
+    if (ok.length) return pick(ok);
+    return base.slice().sort((a, b) => Math.min(...cons.map(([c, d]) => Math.abs(lum(b) - lum(c)) - d)) - Math.min(...cons.map(([c, d]) => Math.abs(lum(a) - lum(c)) - d)))[0];
+  }
+  const pickColor = (pool, avoid, bg, minD) => pickC(pool, avoid, [[bg, Math.max(minD, CF)]]);
+  // NO SAME-ON-SAME: an element that overlaps or touches another must not share its color.
+  const CO = 0.1;
+  function underCols(x, y, w, h){ // every field colour an element covers (matters when crossing field edges)
+    const out = [], t0 = Math.max(0, Math.floor(y/tile)), t1 = Math.min(N-1, Math.floor((y+h)/tile)), s0 = Math.max(0, Math.floor(x/tile)), s1 = Math.min(N-1, Math.floor((x+w)/tile));
+    for (let r = t0; r <= t1; r++) for (let c = s0; c <= s1; c++) { const col = fields[own[r][c]].c; if (!out.includes(col)) out.push(col); }
+    return out;
+  }
+  function touchCols(x, y, w, h){
+    const m = 0.3, out = [];
+    for (const it of items) if (x < it.x+it.w+m && x+w+m > it.x && y < it.y+it.h+m && y+h+m > it.y)
+      for (const r of ['leaf','wall','side','roof']) if (it.c[r] && !out.includes(it.c[r])) out.push(it.c[r]);
+    return out;
+  }
+  // when crossing edges, only allow spots where some enabled colour stands apart from every field underneath
+  const canColor = (x, y, w, h) => { if (INSIDE) return true; const bgs = underCols(x, y, w, h); return bgs.length < 2 || enabled.some(c => bgs.every(b => Math.abs(lum(c) - lum(b)) >= CF)); };
+  const pickTree = (pool, x, y, k, bg, minD) => { const d = dims(k), nb = touchCols(x, y, d.w, d.h), bgs = INSIDE ? [bg] : underCols(x, y, d.w, d.h); return pickC(pool, nb, [...bgs.map(b => [b, Math.max(minD, CF)]), ...nb.map(c => [c, CO])]); };
+  function tryPlace(k, f, near, sigma){
+    const d = dims(k);
+    for (let t = 0; t < 70; t++) {
+      let x, y;
+      if (near) { x = near[0] + (R()+R()+R()-1.5)*sigma - d.w/2; y = near[1] + (R()+R()+R()-1.5)*sigma - d.h; }
+      else { x = f.x + R()*(f.w - d.w); y = f.y + R()*(f.h - d.h); }
+      const ff = INSIDE ? f : fieldAt(x + d.w/2, y + d.h);
+      if (fits(x, y, d.w, d.h, T[k].kind, ff) && canColor(x, y, d.w, d.h)) return [x, y, ff];
+    }
+    return null;
+  }
+  const weighted = (list, wf) => { const ws = list.map(wf), tot = ws.reduce((a,b)=>a+b,0); if (tot <= 0) return pick(list); let r = R()*tot; for (let i=0;i<list.length;i++) { r -= ws[i]; if (r <= 0) return list[i]; } return list[list.length-1]; };
+  const treePool = enabled;
+  const fewTree = shuffle(enabled.slice()).slice(0, 3);
+  // 3a. orchard
+  let orchardField = null, trefLeft = P.trefoil;
+  if (P.orchard && P.trefoil > 0) {
+    const cands = fields.filter(f => f.gw >= 2 && f.gh >= 2).sort((a,b) => b.a - a.a);
+    orchardField = cands.length ? (R() < .7 ? cands[0] : pick(cands.slice(0,3))) : fields.slice().sort((a,b)=>b.a-a.a)[0];
+    const f = orchardField, dL = dims('trefoilL'), sp = 4.35*S;
+    const cols = Math.max(1, Math.floor((f.w - 2*inset - dL.w)/sp) + 1), rows = Math.max(1, Math.floor((f.h - 2*inset - dL.h)/sp) + 1);
+    const rowsU = Math.min(rows, Math.ceil(P.trefoil/cols)), ox = f.x + (f.w - ((cols-1)*sp + dL.w))/2, oy = f.y + (f.h - ((rowsU-1)*sp + dL.h))/2;
+    const main = pickColor(treePool, [], f.c, CF), alt = pickC(treePool, [main], [[f.c, CF], [main, .08]]);
+    let n = 0;
+    for (let r = 0; r < rows && n < P.trefoil; r++) for (let cI = 0; cI < cols && n < P.trefoil; cI++) {
+      if (R() < 0.06) continue;
+      const k = R() < 0.22 ? 'trefoilS' : 'trefoilL', d = dims(k);
+      const x = ox + cI*sp + (dL.w - d.w)/2, y = oy + r*sp + (dL.h - d.h);
+      add(k, x, y, {trunk:TRUNK, leaf: R() < .2 ? alt : main}, f, {orchard:true}); n++;
+    }
+    trefLeft = P.trefoil - n; f.orchard = true;
+  }
+  // 3b. houses
+  const types = P.types.length ? P.types : HOUSES;
+  const hpool = P.red && enabled.length > 4 ? enabled.filter(h => h !== RED) : enabled;
+  const tone = {wall: pick(hpool), side:null, roof:null};
+  tone.side = pickC(hpool, [tone.wall], [[tone.wall, .1]]); tone.roof = pickC(hpool, [tone.wall, tone.side], [[tone.wall, .15]]);
+  let placedH = 0, redDone = !P.red;
+  for (let h = 0; h < P.houses; h++) {
+    const k = pick(types);
+    for (let att = 0; att < 12; att++) {
+      const f = weighted(fields.filter(ff => !ff.orchard || fields.length < 3), ff => ff.a / (1 + ff.items*2.5));
+      if (!f) break;
+      const p = tryPlace(k, f); if (!p) continue;
+      let c;
+      if (P.hcol === 'orig') c = origColors(k);
+      else if (P.hcol === 'tone') c = Object.assign({trunk:TRUNK}, tone);
+      else { const dd = dims(k), bgs = INSIDE ? [p[2].c] : underCols(p[0], p[1], dd.w, dd.h), wall = pickC(hpool, [], bgs.map(b => [b, CF])), side = pickC(hpool, [wall], [...bgs.map(b => [b, CF*.7]), [wall, .1]]), roof = pickC(hpool, [wall, side], [...bgs.map(b => [b, CF*.7]), [wall, .15]]); c = {wall, side, roof, trunk:TRUNK}; }
+      if (!redDone && p[2].c !== RED && c.roof !== RED && c.side !== RED) { c = Object.assign({}, c, {wall:RED}); redDone = true; }
+      c.detail = c[T[k].detail];
+      add(k, p[0], p[1], c, p[2], {flip: P.mirror && R() < .4}); placedH++; break;
+    }
+  }
+  if (placedH < P.houses) warn.push(`${P.houses - placedH} building${P.houses-placedH>1?'s':''} had no room`);
+  // 3c. cypresses: mostly beside houses
+  const houses = items.filter(i => i.kind === 'house');
+  let placedC = 0;
+  for (let i = 0; i < P.cypress; i++) {
+    let p = null;
+    if (houses.length && R() < .75) {
+      const hs = pick(houses), d = dims('cypress');
+      for (let t = 0; t < 30 && !p; t++) {
+        const side = R() < .5 ? hs.x - d.w - gap*.6 - R()*1.5*S - (R()<.5?0:d.w*1.2) : hs.x + hs.w + gap*.6 + R()*1.5*S + (R()<.5?0:d.w*1.2);
+        const y = hs.y + hs.h - d.h + (R()-.5)*1.2;
+        const ff = INSIDE ? hs.f : fieldAt(side + d.w/2, y + d.h);
+        if (ff && fits(side, y, d.w, d.h, 'tree', ff) && canColor(side, y, d.w, d.h)) p = [side, y, ff];
+      }
+    }
+    if (!p) p = tryPlace('cypress', weighted(fields.filter(f => !f.orchard), f => f.a) || fields[0]);
+    if (!p) continue;
+    add('cypress', p[0], p[1], {trunk:TRUNK, leaf: pickTree(P.tcol === 'few' ? fewTree : treePool, p[0], p[1], 'cypress', p[2].c, .15)}, p[2]); placedC++;
+  }
+  // 3d. round trees (+ leftover clover trees) in groves
+  const g = P.grove/100, pool = [];
+  for (let i = 0; i < P.peanut; i++) pool.push(R() < .6 ? 'peanutL' : 'peanutS');
+  for (let i = 0; i < trefLeft; i++) pool.push(R() < .7 ? 'trefoilL' : 'trefoilS');
+  const nGroves = Math.max(1, Math.round(pool.length / (2 + g*9)));
+  const groves = [];
+  for (let i = 0; i < nGroves; i++) {
+    const f = weighted(fields.filter(ff => !ff.orchard), ff => ff.a / (1 + ff.items*.6)) || fields[0];
+    groves.push({f, at:[f.x + f.w*(.2 + .6*R()), f.y + f.h*(.25 + .65*R())], c: pickColor(treePool, [], f.c, CF)});
+  }
+  let placedT = 0;
+  for (const k of pool) {
+    let p = null, gr = null;
+    if (R() < g) { gr = pick(groves); p = tryPlace(k, gr.f, gr.at, 2.2 + 3*S*(1-g*.4)); }
+    if (!p) { gr = null; p = tryPlace(k, weighted(fields.filter(f => !f.orchard), f => f.a / (1 + f.items*.25)) || fields[0]); }
+    if (!p) continue;
+    const pal = P.tcol === 'few' ? fewTree : treePool;
+    const nb = touchCols(p[0], p[1], dims(k).w, dims(k).h);
+    const leaf = (P.tcol === 'grove' && gr && INSIDE && Math.abs(lum(gr.c) - lum(p[2].c)) >= CF && nb.every(c => Math.abs(lum(c) - lum(gr.c)) >= CO)) ? gr.c : pickTree(pal, p[0], p[1], k, p[2].c, CF);
+    add(k, p[0], p[1], {trunk:TRUNK, leaf}, p[2]); placedT++;
+  }
+  const wantT = pool.length + P.cypress, gotT = placedT + placedC;
+  if (gotT < wantT) warn.push(`${wantT - gotT} tree${wantT-gotT>1?'s':''} had no room`);
+  items.sort((a,b) => (a.y + a.h) - (b.y + b.h));
+  return {fields, items, N, tile, warn, used};
+}
+
+/* ---------- render ---------- */
+function itemSVG(it){
+  const b = BB[it.k], s = it.w / b.w;
+  const tr = it.flip ? `translate(${(it.x+it.w).toFixed(3)} ${it.y.toFixed(3)}) scale(${-s} ${s})` : `translate(${it.x.toFixed(3)} ${it.y.toFixed(3)}) scale(${s})`;
+  return `<g transform="${tr} translate(${-b.x} ${-b.y})">${shapeSVG(it.k, it.c)}</g>`;
+}
+function guideData(M){
+  const houses = M.items.filter(i => i.kind === 'house').slice().sort((a,b) => a.y - b.y || a.x - b.x);
+  houses.forEach((h, i) => h.tag = String.fromCharCode(65 + i % 26) + (i >= 26 ? Math.floor(i/26) : ''));
+  const trees = M.items.filter(i => i.kind === 'tree').slice().sort((a,b) => (Math.round(a.y/1.5) - Math.round(b.y/1.5)) || a.x - b.x);
+  trees.forEach((t, i) => t.num = i + 1);
+  return {houses, trees};
+}
+function render(M, opt){
+  const guide = opt.guide, mg = (guide || opt.frame) ? 5 : 0, V = CM + 2*mg;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-mg} ${-mg} ${V} ${V}"${opt.px ? ` width="${opt.px}" height="${opt.px}"` : ''} shape-rendering="geometricPrecision">`;
+  if (guide) s += `<rect x="${-mg}" y="${-mg}" width="${V}" height="${V}" fill="#ffffff"/>`;
+  const e = 0.004;
+  const A = opt.anim, nI = M.items.length;
+  s += M.fields.map((f, i) => (A ? `<g class="fd" style="--d:${i*18}ms">` : '') + `<rect x="${(f.x-e).toFixed(3)}" y="${(f.y-e).toFixed(3)}" width="${(f.w+2*e).toFixed(3)}" height="${(f.h+2*e).toFixed(3)}" fill="${f.c}"/>` + (A ? '</g>' : '')).join('');
+  s += M.items.map((it, i) => A ? `<g class="it" style="--d:${120 + Math.round(i * Math.min(14, 520 / Math.max(1, nI)))}ms">${itemSVG(it)}</g>` : itemSVG(it)).join('');
+  if (guide) {
+    const G = guideData(M), t = M.tile, font = `font-family="Geist Mono, ui-monospace, monospace"`;
+    let g = '';
+    for (let q = 1; q < M.N*4; q++) { if (q % 4 === 0) continue; const v = (q*t/4).toFixed(3); g += `<line x1="${v}" y1="0" x2="${v}" y2="${CM}"/><line x1="0" y1="${v}" x2="${CM}" y2="${v}"/>`; }
+    s += `<g stroke="#ffffff" stroke-width="0.03" stroke-dasharray="0.25 0.18" opacity=".75">${g}</g>`;
+    g = '';
+    for (let q = 1; q < M.N; q++) { const v = (q*t).toFixed(3); g += `<line x1="${v}" y1="0" x2="${v}" y2="${CM}"/><line x1="0" y1="${v}" x2="${CM}" y2="${v}"/>`; }
+    s += `<g stroke="#ffffff" stroke-width="0.07">${g}</g>`;
+    g = '';
+    for (let q = 0; q <= M.N; q++) { const v = q*t, lab = Math.round(v*10)/10; g += `<text x="${v.toFixed(2)}" y="-1.4" text-anchor="middle">${lab}</text><text x="-1.4" y="${(v+0.25).toFixed(2)}" text-anchor="end">${lab}</text><line x1="${v.toFixed(2)}" y1="-0.9" x2="${v.toFixed(2)}" y2="-0.3" stroke="#999b9e" stroke-width="0.05"/><line y1="${v.toFixed(2)}" x1="-0.9" y2="${v.toFixed(2)}" x2="-0.3" stroke="#999b9e" stroke-width="0.05"/>`; }
+    s += `<g ${font} font-size="0.75" fill="#999b9e">${g}</g>`;
+    s += `<g ${font}>` + M.fields.map(f => `<rect x="${(f.x+.35).toFixed(2)}" y="${(f.y+.35).toFixed(2)}" width="1.5" height="1.05" fill="#ffffff"/><text x="${(f.x+1.1).toFixed(2)}" y="${(f.y+1.15).toFixed(2)}" font-size="0.75" fill="#393839" text-anchor="middle">${HEX2[f.c][0]}</text>`).join('') + `</g>`;
+    s += `<g ${font}>` + G.houses.map(h => `<rect x="${(h.x-.25).toFixed(2)}" y="${(h.y-.25).toFixed(2)}" width="${(h.w+.5).toFixed(2)}" height="${(h.h+.5).toFixed(2)}" fill="none" stroke="#393839" stroke-width="0.05" stroke-dasharray="0.3 0.2"/><rect x="${(h.x-.75).toFixed(2)}" y="${(h.y-.75).toFixed(2)}" width="0.95" height="0.95" fill="#393839"/><text x="${(h.x-.275).toFixed(2)}" y="${(h.y-.05).toFixed(2)}" font-size="0.65" fill="#ffffff" text-anchor="middle">${h.tag}</text>`).join('') + `</g>`;
+    s += `<g ${font} font-size="0.5" text-anchor="middle">` + G.trees.map(tr => { const cx = (tr.x + tr.w/2).toFixed(2), cy = (tr.y - .55).toFixed(2); return `<circle cx="${cx}" cy="${cy}" r="0.44" fill="#393839"/><text x="${cx}" y="${(tr.y-.37).toFixed(2)}" fill="#ffffff">${tr.num}</text>`; }).join('') + `</g>`;
+    s += `<text x="0" y="${CM+2.6}" ${font} font-size="0.8" fill="#393839">FARMLAND · 80 × 80 cm · ${M.N} × ${M.N} grid, ${Math.round(M.tile*10)/10} cm tiles</text>`;
+  }
+  return s + `</svg>`;
+}
+const esc = v => String(v).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+/* ---------- UI ---------- */
+const KEY = 'farmland-gen-v2';
+const FIXED = ['big','balance','neigh','ncol','hcol','red','tcol','scale','gap','inside'];
+const newSeedStr = () => String(Math.floor(Math.random()*900000) + 100000);
+let P = JSON.parse(JSON.stringify(DEF)), seed = newSeedStr(), M = null, hist = [], hi = 0;
+try { const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('farmland-gen-v1') || 'null'); if (s && s.P) { P = Object.assign(P, s.P); seed = s.seed || seed; hist = Array.isArray(s.hist) ? s.hist.slice(0, 16) : []; } } catch (e) {}
+FIXED.forEach(k => P[k] = DEF[k]);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({P, seed, hist})); } catch (e) {} };
+const fmt = {grid: v => v, merge: v => v, houses: v => v, peanut: v => v, trefoil: v => v, cypress: v => v, grove: v => v};
+
+/* UI icons: Paula's shapes filled in monochrome greys, houses and trees at ONE scale, as in the painting */
+const PXPT = 0.25, GREY = {wall:'#e2e2df', side:'#a2a29e', roof:'#4f4f4c', trunk:'#393839', leaf:'#8c8c88'};
+{ const icon = k => { const b = BB[k], p = 1, c = Object.assign({}, GREY); if (T[k].kind === 'house') c.detail = c[T[k].detail];
+    return `<svg viewBox="${(b.x-p).toFixed(1)} ${(b.y-p).toFixed(1)} ${(b.w+2*p).toFixed(1)} ${(b.h+2*p).toFixed(1)}" width="${Math.round((b.w+2*p)*PXPT)}" height="${Math.round((b.h+2*p)*PXPT)}" aria-hidden="true">${shapeSVG(k, c)}</svg>`; };
+  $('types').innerHTML = HOUSES.map(k => `<button class="ty" data-k="${k}" title="${T[k].name}" aria-label="${T[k].name}">${icon(k)}</button>`).join('');
+  document.querySelectorAll('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))); }
+$('pal').innerHTML = PAL.map((p, i) => `<button class="sw" style="background:${p[2]}" data-i="${i}" title="${p[0]} ${p[1]} ${p[2]}" aria-label="${p[0]} ${p[1]}"></button>`).join('');
+document.querySelectorAll('.sl').forEach(t => { t.tabIndex = 0; t.setAttribute('role', 'slider'); t.setAttribute('aria-label', t.querySelector('.lab').getAttribute('aria-label') || t.querySelector('.lab').textContent.trim()); t.setAttribute('aria-valuemin', t.dataset.min); t.setAttribute('aria-valuemax', t.dataset.max); });
+
+function syncControls(){
+  document.querySelectorAll('.sl').forEach(t => {
+    const k = t.dataset.k, mn = +t.dataset.min, mx = +t.dataset.max, v = P[k];
+    const f = (v - mn)/(mx - mn);
+    t.querySelector('.knob').style.left = `calc(${f} * (100% - var(--k)))`;
+    t.querySelector('.on').style.width = `calc(${f} * (100% - var(--k)) + var(--k)/2)`;
+    t.querySelector('.knob').textContent = fmt[k](v);
+    const uu = t.querySelector('[data-u]'); if (uu) uu.textContent = `${v} × ${v}, ${Math.round(800/v)/10} cm tiles`;
+    t.setAttribute('aria-valuenow', v); t.setAttribute('aria-valuetext', fmt[k](v));
+  });
+  [...$('pal').children].forEach((b, i) => { b.classList.toggle('off', !P.pal[i]); b.setAttribute('aria-pressed', P.pal[i]); });
+  [...$('types').children].forEach(b => b.setAttribute('aria-pressed', P.types.includes(b.dataset.k)));
+  document.querySelectorAll('.trio .sl').forEach(t => { const off = !!(P.toff || {})[t.dataset.k]; t.classList.toggle('off', off); t.querySelector('.lab').setAttribute('aria-pressed', !off); });
+  $('guidet').setAttribute('aria-pressed', P.guide);
+  $('crosst').setAttribute('aria-pressed', !!P.cross);
+  $('mirrort').setAttribute('aria-pressed', !!P.mirror);
+  $('overlapt').setAttribute('aria-pressed', !!P.overlap);
+  $('orchardt').setAttribute('aria-pressed', !!P.orchard);
+  $('prev').disabled = hi >= hist.length - 1; $('next').disabled = hi <= 0;
+}
+let lastSeed = null;
+function draw(addHist){
+  const toff = P.toff || {}; M = generate(Object.assign({}, P, {peanut: toff.peanut ? 0 : P.peanut, trefoil: toff.trefoil ? 0 : P.trefoil, cypress: toff.cypress ? 0 : P.cypress}), seed);
+  const anim = seed !== lastSeed && !matchMedia('(prefers-reduced-motion: reduce)').matches; lastSeed = seed;
+  $('sheet').innerHTML = render(M, {guide: P.guide, seed, frame: true, anim});
+  if (addHist) { hist = hist.filter(h => h.seed !== seed); hist.unshift({seed, P: JSON.parse(JSON.stringify(P))}); hist = hist.slice(0, 16); hi = 0; }
+  else { const i = hist.findIndex(h => h.seed === seed); if (i >= 0) { hist[i].P = JSON.parse(JSON.stringify(P)); hi = i; } }
+  syncControls(); drawList(); save();
+}
+function drawList(){
+  const G = guideData(M), byC = {};
+  M.fields.forEach(f => { (byC[f.c] = byC[f.c] || {n:0, a:0, it:0}); byC[f.c].n++; byC[f.c].a += f.a; });
+  M.items.forEach(it => Object.entries(it.c).forEach(([r, c]) => { if (r === 'trunk' || r === 'detail') return; (byC[c] = byC[c] || {n:0, a:0, it:0}).it++; }));
+  const rows = PAL.filter(p => byC[p[2]]).map(p => { const v = byC[p[2]]; return `<tr><td><span class="dot" style="background:${p[2]}"></span>${p[0]} ${p[1]}</td><td class="n mute">${p[2].toUpperCase()}</td><td class="n">${v.n}</td><td class="n">${Math.round(v.a/64)}%</td><td class="n">${v.it}</td></tr>`; }).join('');
+  const cnt = {}; G.trees.forEach(t => { const key = T[t.k].group; cnt[key] = (cnt[key] || 0) + 1; });
+  const hrows = G.houses.map(h => `<tr><td><span class="tag">${h.tag}</span>${T[h.k].name}</td><td>${['wall','side','roof'].map(r => `<span class="dot" title="${r}" style="background:${h.c[r]};margin-right:2px"></span>`).join('')}</td><td class="n">${h.x.toFixed(1)}, ${h.y.toFixed(1)}</td></tr>`).join('');
+  $('list').innerHTML = `<h2>Paint list</h2><div class="cols"><div><table><thead><tr><th>Color</th><th class="n">Hex</th><th class="n">Fields</th><th class="n">Area</th><th class="n">Elements</th></tr></thead><tbody>${rows}</tbody></table>
+  <p class="mute">Trees: ${cnt.peanut || 0} round, ${cnt.trefoil || 0} clover, ${cnt.cypress || 0} cypress. Trunks in charcoal #393839.</p></div>
+  <div><table><thead><tr><th>Building</th><th>Wall, side, roof</th><th class="n">x, y cm</th></tr></thead><tbody>${hrows || '<tr><td colspan="3" class="mute">No buildings in this one.</td></tr>'}</tbody></table>
+  <p class="mute">Positions from the top-left corner. Turn on Painting guide to see the letters and tree numbers on the canvas.</p></div></div>`;
+}
+let tm = 0;
+const later = () => { clearTimeout(tm); tm = setTimeout(() => draw(false), 25); };
+function setVal(t, v){ const k = t.dataset.k, mn = +t.dataset.min, mx = +t.dataset.max; v = Math.max(mn, Math.min(mx, Math.round(v))); if (v === P[k]) return; P[k] = v; syncControls(); later(); }
+document.querySelectorAll('.sl').forEach(t => {
+  const tr = t.querySelector('.tr');
+  const fromX = e => { const r = tr.getBoundingClientRect(), k = t.querySelector('.knob').offsetWidth, mn = +t.dataset.min, mx = +t.dataset.max; return mn + ((e.clientX - r.left - k/2)/(r.width - k)) * (mx - mn); };
+  tr.addEventListener('pointerdown', e => { e.preventDefault(); tr.setPointerCapture(e.pointerId); t._drag = true; setVal(t, fromX(e)); });
+  tr.addEventListener('pointermove', e => { if (t._drag) setVal(t, fromX(e)); });
+  const end = () => { t._drag = false; };
+  tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end);
+  t.addEventListener('keydown', e => { const big = Math.max(1, Math.round((+t.dataset.max - +t.dataset.min)/10)); const d = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1, PageUp:big, PageDown:-big}[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); setVal(t, P[t.dataset.k] + d); } });
+});
+$('guidet').addEventListener('click', () => { P.guide = !P.guide; draw(false); });
+['cross','mirror','overlap','orchard'].forEach(k => $(k+'t').addEventListener('click', () => { P[k] = !P[k]; syncControls(); draw(false); }));
+const closeMenu = () => { $('menu').classList.remove('open'); $('menub').setAttribute('aria-expanded', 'false'); };
+$('menub').addEventListener('click', e => { e.stopPropagation(); const o = $('menu').classList.toggle('open'); $('menub').setAttribute('aria-expanded', o); });
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) closeMenu(); });
+document.querySelectorAll('.drop button').forEach(b => b.addEventListener('click', closeMenu));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+$('pal').addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; const i = +b.dataset.i; P.pal[i] = !P.pal[i]; if (P.pal.filter(Boolean).length < 2) P.pal[i] = true; draw(false); });
+document.querySelectorAll('.trio .lab').forEach(l => { l.setAttribute('role', 'button'); l.tabIndex = 0;
+  const tog = () => { const k = l.closest('.sl').dataset.k; P.toff = Object.assign({}, P.toff || {}); P.toff[k] = !P.toff[k]; syncControls(); draw(false); };
+  l.addEventListener('click', tog); l.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } }); });
+$('types').addEventListener('click', e => { const b = e.target.closest('.ty'); if (!b) return; const k = b.dataset.k; P.types = P.types.includes(k) ? P.types.filter(t => t !== k) : P.types.concat(k); if (!P.types.length) P.types = [k]; draw(false); });
+const newPainting = () => { seed = newSeedStr(); draw(true); };
+const goTo = i => { if (i < 0 || i >= hist.length) return; const h = hist[i]; P = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(JSON.stringify(h.P)), {guide: P.guide}); FIXED.forEach(k => P[k] = DEF[k]); seed = h.seed; hi = i; draw(false); };
+$('go').addEventListener('click', newPainting);
+$('sheet').addEventListener('click', newPainting);
+$('sheet').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); newPainting(); } });
+$('prev').addEventListener('click', () => goTo(hi + 1)); $('next').addEventListener('click', () => goTo(hi - 1));
+$('resett').addEventListener('click', () => { const g = P.guide; P = JSON.parse(JSON.stringify(DEF)); P.guide = g; draw(false); toast('Settings reset'); });
+document.addEventListener('keydown', e => { if (e.target.matches('input,select,textarea,button,[role=slider],[role=button]')) return; if (e.key === ' ' || e.key === 'g') { e.preventDefault(); newPainting(); } if (e.key === 'ArrowLeft') goTo(hi + 1); if (e.key === 'ArrowRight') goTo(hi - 1); });
+
+/* ---------- export ---------- */
+let dl = null;
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200); }
+const getDl = () => { if (!dl && window.claude && window.claude.use) window.claude.use('downloads').then(d => { if (d) dl = d; }).catch(() => {}); };
+getDl(); window.addEventListener('load', getDl);
+async function offer(name, data, fallback){
+  if (dl) { try { await dl.save({filename: name, data}); toast('Saved ' + name); return; } catch (e) { if (e && e.code === 'declined') return; } }
+  fallback();
+}
+const fname = (g, ext) => `farmland-${seed}${g ? '-guide' : ''}.${ext}`;
+function svgText(g){ return '<?xml version="1.0" encoding="UTF-8"?>\n' + render(M, {guide: g, seed}).replace('<svg ', '<svg width="' + (g ? 90 : 80) + 'cm" height="' + (g ? 90 : 80) + 'cm" '); }
+async function copy(t){ try { await navigator.clipboard.writeText(t); toast('SVG copied'); } catch (e) { toast('Copy was blocked here'); } }
+function pngBlob(g){
+  return new Promise((res, rej) => {
+    const px = 4000, img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(img, 0, 0, px, px); c.toBlob(b => b ? res(b) : rej(), 'image/png'); };
+    img.onerror = rej;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(render(M, {guide: g, seed, px}));
+  });
+}
+const showPng = b => { $('mimg').src = URL.createObjectURL(b); $('modal').classList.add('on'); };
+$('x-svg').addEventListener('click', () => { const t = svgText(false); offer(fname(false,'svg'), t, () => copy(t)); });
+$('x-svgg').addEventListener('click', () => { const t = svgText(true); offer(fname(true,'svg'), t, () => copy(t)); });
+$('x-copy').addEventListener('click', () => copy(svgText(P.guide)));
+for (const [id, g] of [['x-png', false], ['x-pngg', true]]) $(id).addEventListener('click', async () => { toast('Rendering PNG…'); try { const b = await pngBlob(g); offer(fname(g,'png'), b, () => showPng(b)); } catch (e) { toast('PNG render failed'); } });
+$('mclose').addEventListener('click', () => $('modal').classList.remove('on'));
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').classList.remove('on'); });
+
+draw(!hist.length);
+
+/* Reel view 9:16 */
+function fitReel(full){
+  if (!document.body.classList.contains('reel')) return;
+  const vh = innerHeight - 16, vw = innerWidth - 16, fh = Math.min(vh, vw * 16/9), fw = fh * 9/16, r = $('reel');
+  r.style.setProperty('--fw', fw + 'px'); r.style.setProperty('--fh', fh + 'px');
+  const st = document.querySelector('.stage'), secs = [...document.querySelectorAll('aside .sec')], bar = document.querySelector('.bar');
+  const asideH = secs.reduce((a, el) => a + el.offsetHeight, 0), cs = getComputedStyle(st), bs = getComputedStyle(bar);
+  const free = asideH - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - bar.offsetHeight - parseFloat(bs.marginTop) - parseFloat(bs.marginBottom);
+  const innerW = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  document.querySelector('.win').style.setProperty('--sheetw', Math.floor(Math.min(innerW, free)) + 'px');
+  const w = document.querySelector('.win'); const sc = Math.min((fw * 0.95) / w.offsetWidth, (fh * 0.96) / w.offsetHeight);
+  r.style.setProperty('--rs', sc.toFixed(4)); r.style.setProperty('--rt', ((fh - w.offsetHeight * sc) / 2).toFixed(1) + 'px');
+}
+function setReel(on){ document.body.classList.toggle('reel', on); if (!on && typeof zoomBy === 'function') zoomBy(0); $('reelt').textContent = on ? 'Exit reel view' : 'Reel view 9:16'; try { history.replaceState(null, '', on ? '#reel' : location.pathname + location.search); } catch (e) {} requestAnimationFrame(fitReel); }
+$('reelt').addEventListener('click', () => setReel(!document.body.classList.contains('reel')));
+addEventListener('resize', fitReel); document.fonts && document.fonts.ready.then(() => fitReel());
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('reel')) setReel(false); });
+
+if (location.hash === '#reel') setReel(true);
+
+/* Reel zoom + pan: + / − / 0 keys or the buttons; scroll (or drag on the grey) to move around when zoomed */
+let rz = 1, px = 0, py = 0;
+function applyZoom(){ const r = $('reel'); r.style.setProperty('--rz', rz); r.style.setProperty('--px', px + 'px'); r.style.setProperty('--py', py + 'px'); }
+function zoomBy(f){ if (f === 0) { rz = 1; px = py = 0; } else { const n = Math.min(6, Math.max(1, rz * f)); px *= n / rz; py *= n / rz; rz = n; if (rz === 1) px = py = 0; } applyZoom(); }
+$('zin').addEventListener('click', () => zoomBy(1.25)); $('zout').addEventListener('click', () => zoomBy(0.8)); $('zfit').addEventListener('click', () => zoomBy(0));
+document.addEventListener('keydown', e => { if (!document.body.classList.contains('reel') || e.target.matches('[role=slider]')) return; if (e.key === '+' || e.key === '=') zoomBy(1.25); else if (e.key === '-' || e.key === '_') zoomBy(0.8); else if (e.key === '0') zoomBy(0); });
+$('reel').addEventListener('wheel', e => { if (!document.body.classList.contains('reel')) return; e.preventDefault();
+  if (e.ctrlKey || e.metaKey) { zoomBy(e.deltaY < 0 ? 1.1 : 1/1.1); return; }
+  if (rz > 1) { px -= e.deltaX; py -= e.deltaY; applyZoom(); } }, {passive:false});
+{ let d = null; $('reel').addEventListener('pointerdown', e => { if (rz <= 1 || e.target.closest('.win')) return; d = [e.clientX - px, e.clientY - py]; $('reel').setPointerCapture(e.pointerId); });
+  $('reel').addEventListener('pointermove', e => { if (d) { px = e.clientX - d[0]; py = e.clientY - d[1]; applyZoom(); } });
+  $('reel').addEventListener('pointerup', () => d = null); }
+}
+</script>
+</body></html>
