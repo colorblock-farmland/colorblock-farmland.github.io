@@ -90,7 +90,7 @@ th{font-weight:400;color:var(--mute);text-align:left;border-bottom:1px solid var
 td{border-bottom:1px solid var(--soft);padding:6px 6px 6px 0;vertical-align:middle}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px}
-.hrow{display:flex;justify-content:space-between;align-items:baseline}.pals{display:flex;gap:12px}.pals button{font:inherit;font-size:12.5px;font-weight:400;letter-spacing:.02em;color:var(--mute);background:none;border:0;padding:0;border-bottom:1.5px solid transparent;transition:color .15s}.pals button:hover{color:var(--ink)}.pals button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.pals{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 14px}.pals button{font:inherit;font-size:12.5px;letter-spacing:.02em;color:var(--mute);background:none;border:0;padding:0;text-align:left;transition:color .15s}.pals .st{display:flex;height:12px;margin-bottom:6px;outline:1.5px solid transparent;outline-offset:2px;transition:outline-color .15s,transform .15s}.pals .st i{flex:1}.pals button:hover{color:var(--ink)}.pals button:hover .st{transform:translateY(-1px)}.pals button.on{color:var(--ink)}.pals button.on .st{outline-color:var(--line)}
 .tag{display:inline-block;font-size:11px;background:var(--btn);color:#fff;padding:0 5px;margin-right:6px}
 .mute{color:var(--mute)}
 p.mute{font-size:12.5px}
@@ -181,7 +181,7 @@ body.reel #reel{transform:translate(var(--px,0px),var(--py,0px)) scale(var(--rz,
     <div class="sl" data-k="merge" data-min="0" data-max="100"><div class="lab">Merged fields <span class="u">%</span></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
     <button class="tb opt" id="crosst" aria-pressed="false"><span class="sw2"></span>Elements can cross fields</button>
    </div>
-   <div class="sec"><h2 class="hrow">Colors<span class="pals" id="pals"></span></h2><div class="pal" id="pal"></div></div>
+   <div class="sec"><h2>Colors</h2><div class="pals" id="pals"></div><div class="pal" id="pal"></div></div>
    <div class="sec"><h2>Buildings</h2>
     <div class="sl" data-k="houses" data-min="0" data-max="20"><div class="lab">Number of buildings</div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
     <div class="types" id="types"></div>
@@ -225,7 +225,7 @@ const T = {
 };
 
 const U = 28.3465, CM = 80;
-const PALSETS = [["Original", [["Off-white", "#f4ebdc"], ["Butter", "#f9e2c0"], ["Peach", "#f6c8ab"], ["Sand", "#d9c5a9"], ["Mist", "#d4d9e8"], ["Rose", "#e0a090"], ["Mustard", "#dca73e"], ["Terracotta", "#ba6b5e"], ["Caramel", "#a26327"], ["Red", "#b52e25"], ["Chocolate", "#692d24"], ["Slate", "#48596f"]]], ["Meadow", [["Cream", "#f3eedb"], ["Straw", "#ece3b0"], ["Pale sage", "#d3dfb8"], ["Wheat", "#d9c597"], ["Fog", "#c9d8d6"], ["Sage", "#9fb98a"], ["Corn", "#e0b545"], ["Moss", "#7d9858"], ["Clay", "#a8683a"], ["Poppy", "#c2462f"], ["Pine", "#3d5a3c"], ["Ink", "#2e3d4c"]]], ["Nordic winter", [["Snow", "#f5f3ee"], ["Linen", "#ebe4d6"], ["Frost", "#dde6eb"], ["Oat", "#cfbfaa"], ["Ice", "#b5c6d4"], ["Dusty pink", "#d9a8a0"], ["Ochre", "#c9a046"], ["Steel", "#8797a6"], ["Bark", "#97684f"], ["Lingonberry", "#a8352d"], ["Umber", "#4b3a34"], ["Night", "#273546"]]]];
+const PALSETS = [["Harvest", [["Off-white", "#f4ebdc"], ["Butter", "#f9e2c0"], ["Peach", "#f6c8ab"], ["Sand", "#d9c5a9"], ["Mist", "#d4d9e8"], ["Rose", "#e0a090"], ["Mustard", "#dca73e"], ["Terracotta", "#ba6b5e"], ["Caramel", "#a26327"], ["Red", "#b52e25"], ["Chocolate", "#692d24"], ["Slate", "#48596f"]]], ["Meadow", [["Cream", "#f3eedb"], ["Straw", "#ece3b0"], ["Pale sage", "#d3dfb8"], ["Wheat", "#d9c597"], ["Fog", "#c9d8d6"], ["Sage", "#9fb98a"], ["Corn", "#e0b545"], ["Moss", "#7d9858"], ["Clay", "#a8683a"], ["Poppy", "#c2462f"], ["Pine", "#3d5a3c"], ["Ink", "#2e3d4c"]]], ["Nordic winter", [["Snow", "#f5f3ee"], ["Linen", "#ebe4d6"], ["Frost", "#dde6eb"], ["Oat", "#cfbfaa"], ["Ice", "#b5c6d4"], ["Dusty pink", "#d9a8a0"], ["Ochre", "#c9a046"], ["Steel", "#8797a6"], ["Bark", "#97684f"], ["Lingonberry", "#a8352d"], ["Umber", "#4b3a34"], ["Night", "#273546"]]]];
 const PAL = PALSETS[0][1].map((c,i) => [String(i+1).padStart(2,'0'), c[0], c[1]]);
 const TRUNK = '#393839'; let RED = '#b52e25';
 const HEX2 = Object.fromEntries(PAL.map(p => [p[2], p]));
@@ -336,9 +336,9 @@ function generate(P, seed){
   const S = P.scale/100, gap = 0.2 + P.gap/100*1.2, items = [], boxes = [];
   const dims = k => ({w: BB[k].w/U*S, h: BB[k].h/U*S});
   const fieldAt = (x,y) => fields[own[Math.min(N-1, Math.max(0, Math.floor(y/tile)))][Math.min(N-1, Math.max(0, Math.floor(x/tile)))]];
-  const inset = 0.35;
+  const inset = 0.35, EDGE = 1.3;
   function fits(x,y,w,h,kind,f){
-    if (x < inset || y < inset || x+w > CM-inset || y+h > CM-inset) return false;
+    if (x < EDGE || y < EDGE || x+w > CM-EDGE || y+h > CM-EDGE) return false;
     if (INSIDE && f && (x < f.x+inset || y < f.y+inset || x+w > f.x+f.w-inset || y+h > f.y+f.h-inset)) return false;
     for (const b of boxes) {
       let g = (kind === 'house' || b.kind === 'house') ? gap*1.6 : gap;
@@ -409,8 +409,9 @@ function generate(P, seed){
     const cands = fields.filter(f => f.gw >= 2 && f.gh >= 2).sort((a,b) => b.a - a.a);
     orchardField = cands.length ? (R() < .7 ? cands[0] : pick(cands.slice(0,3))) : fields.slice().sort((a,b)=>b.a-a.a)[0];
     const f = orchardField, dL = dims('trefoilL'), sp = 4.35*S;
-    const cols = Math.max(1, Math.floor((f.w - 2*inset - dL.w)/sp) + 1), rows = Math.max(1, Math.floor((f.h - 2*inset - dL.h)/sp) + 1);
-    const rowsU = Math.min(rows, Math.ceil(P.trefoil/cols)), ox = f.x + (f.w - ((cols-1)*sp + dL.w))/2, oy = f.y + (f.h - ((rowsU-1)*sp + dL.h))/2;
+    const bx0 = Math.max(f.x + inset, EDGE), by0 = Math.max(f.y + inset, EDGE), bx1 = Math.min(f.x + f.w - inset, CM - EDGE), by1 = Math.min(f.y + f.h - inset, CM - EDGE);
+    const cols = Math.max(1, Math.floor((bx1 - bx0 - dL.w)/sp) + 1), rows = Math.max(1, Math.floor((by1 - by0 - dL.h)/sp) + 1);
+    const rowsU = Math.min(rows, Math.ceil(P.trefoil/cols)), ox = (bx0 + bx1 - ((cols-1)*sp + dL.w))/2, oy = (by0 + by1 - ((rowsU-1)*sp + dL.h))/2;
     const main = pickColor(treePool, [], f.c, CF), alt = pickC(treePool, [main], [[f.c, CF], [main, .08]]);
     let n = 0;
     for (let r = 0; r < rows && n < P.trefoil; r++) for (let cI = 0; cI < cols && n < P.trefoil; cI++) {
@@ -550,7 +551,7 @@ const PXPT = 0.25, GREY = {wall:'#e2e2df', side:'#a2a29e', roof:'#4f4f4c', trunk
 function paintPal(){ $('pal').innerHTML = PAL.map((p, i) => `<button class="sw" style="background:${p[2]}" data-i="${i}" title="${p[0]} ${p[1]} ${p[2]}" aria-label="${p[0]} ${p[1]}"></button>`)
   .join(''); }
 paintPal();
-$('pals').innerHTML = PALSETS.map((s, i) => `<button data-i="${i}">${s[0]}</button>`).join('');
+$('pals').innerHTML = PALSETS.map((s, i) => `<button data-i="${i}"><span class="st">${s[1].map(c => `<i style="background:${c[1]}"></i>`).join('')}</span>${s[0]}</button>`).join('');
 document.querySelectorAll('.sl').forEach(t => { t.tabIndex = 0; t.setAttribute('role', 'slider'); t.setAttribute('aria-label', t.querySelector('.lab').getAttribute('aria-label') || t.querySelector('.lab').textContent.trim()); t.setAttribute('aria-valuemin', t.dataset.min); t.setAttribute('aria-valuemax', t.dataset.max); });
 
 function syncControls(){
