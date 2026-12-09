@@ -162,6 +162,7 @@ body.reel #reel{transform:translate(var(--px,0px),var(--py,0px)) scale(var(--rz,
     <button class="circ" id="prev" aria-label="Previous painting"><svg viewBox="0 0 14 14"><path d="M9 2L4 7l5 5"/></svg></button>
     <button class="gen" id="go">Generate</button>
     <button class="circ" id="next" aria-label="Next painting"><svg viewBox="0 0 14 14"><path d="M5 2l5 5-5 5"/></svg></button>
+    <button class="circ" id="shuf" aria-label="Reshuffle buildings and trees, keep the fields" title="Reshuffle buildings and trees"><svg viewBox="0 0 14 14"><path d="M1.5 4h2.2c1.6 0 2.6.8 3.3 2.2l.9 1.6c.7 1.4 1.7 2.2 3.3 2.2h1.3M1.5 10h2.2c1.1 0 1.9-.4 2.5-1.1M8 5.1c.6-.7 1.4-1.1 2.5-1.1h1.8M10.8 2.5 12.5 4l-1.7 1.5M10.8 8.5l1.7 1.5-1.7 1.5"/></svg></button>
     <button class="tb" id="guidet" aria-pressed="false"><span class="sw2"></span>Painting guide</button>
    </div>
   </section>
@@ -258,7 +259,9 @@ function origColors(k){ const t = T[k]; const c = Object.assign({trunk:TRUNK}, t
 
 /* ---------- generator ---------- */
 function generate(P, seed){
-  const R = rngFrom(seed), ri = (a,b) => a + Math.floor(R()*(b-a+1)), pick = a => a[Math.floor(R()*a.length)];
+  const sp = String(seed).split('|'), base = sp[0];
+  let R = rngFrom(base);
+  const ri = (a,b) => a + Math.floor(R()*(b-a+1)), pick = a => a[Math.floor(R()*a.length)];
   const shuffle = a => { for (let i = a.length-1; i > 0; i--) { const j = Math.floor(R()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
   const N = P.grid, tile = CM/N, m = P.merge/100, warn = [];
   // 1. fields
@@ -319,7 +322,8 @@ function generate(P, seed){
     f.c = best; area[best] += f.a;
     q.forEach((v,k) => { qa[k] += v; if (isDark(best)) qd[k] += v; });
   }
-  // 3. elements
+  // 3. elements (a reshuffle keeps the fields above and re-rolls only what follows)
+  if (sp.length > 1) R = rngFrom(seed);
   const INSIDE = !P.cross;
   const S = P.scale/100, gap = 0.2 + P.gap/100*1.2, items = [], boxes = [];
   const dims = k => ({w: BB[k].w/U*S, h: BB[k].h/U*S});
@@ -497,7 +501,7 @@ function render(M, opt){
   if (guide) s += `<rect x="${-mg}" y="${-mg}" width="${V}" height="${V}" fill="#ffffff"/>`;
   const e = 0.004;
   const A = opt.anim, nI = M.items.length;
-  s += M.fields.map((f, i) => (A ? `<g class="fd" style="--d:${i*6}ms">` : '') + `<rect x="${(f.x-e).toFixed(3)}" y="${(f.y-e).toFixed(3)}" width="${(f.w+2*e).toFixed(3)}" height="${(f.h+2*e).toFixed(3)}" fill="${f.c}"/>` + (A ? '</g>' : '')).join('');
+  s += M.fields.map((f, i) => (A && A !== 'items' ? `<g class="fd" style="--d:${i*6}ms">` : '') + `<rect x="${(f.x-e).toFixed(3)}" y="${(f.y-e).toFixed(3)}" width="${(f.w+2*e).toFixed(3)}" height="${(f.h+2*e).toFixed(3)}" fill="${f.c}"/>` + (A && A !== 'items' ? '</g>' : '')).join('');
   s += M.items.map((it, i) => A ? `<g class="it" style="--d:${60 + Math.round(i * Math.min(5, 220 / Math.max(1, nI)))}ms">${itemSVG(it)}</g>` : itemSVG(it)).join('');
   if (guide) {
     const G = guideData(M), t = M.tile, font = `font-family="Geist Mono, ui-monospace, monospace"`;
@@ -561,7 +565,7 @@ function syncControls(){
 let lastSeed = null;
 function draw(addHist){
   const toff = P.toff || {}; M = generate(Object.assign({}, P, {peanut: toff.peanut ? 0 : P.peanut, trefoil: toff.trefoil ? 0 : P.trefoil, cypress: toff.cypress ? 0 : P.cypress}), seed);
-  const anim = seed !== lastSeed && !matchMedia('(prefers-reduced-motion: reduce)').matches; lastSeed = seed;
+  const anim = seed !== lastSeed && !matchMedia('(prefers-reduced-motion: reduce)').matches ? (lastSeed && String(seed).split('|')[0] === String(lastSeed).split('|')[0] ? 'items' : true) : false; lastSeed = seed;
   $('sheet').innerHTML = render(M, {guide: P.guide, seed, frame: true, anim});
   if (addHist) { hist = hist.filter(h => h.seed !== seed); hist.unshift({seed, P: JSON.parse(JSON.stringify(P))}); hist = hist.slice(0, 16); hi = 0; }
   else { const i = hist.findIndex(h => h.seed === seed); if (i >= 0) { hist[i].P = JSON.parse(JSON.stringify(P)); hi = i; } }
@@ -603,6 +607,7 @@ document.querySelectorAll('.trio .lab').forEach(l => { l.setAttribute('role', 'b
   const tog = () => { const k = l.closest('.sl').dataset.k; P.toff = Object.assign({}, P.toff || {}); P.toff[k] = !P.toff[k]; syncControls(); draw(false); };
   l.addEventListener('click', tog); l.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } }); });
 $('types').addEventListener('click', e => { const b = e.target.closest('.ty'); if (!b) return; const k = b.dataset.k; P.types = P.types.includes(k) ? P.types.filter(t => t !== k) : P.types.concat(k); if (!P.types.length) P.types = [k]; draw(false); });
+const reshuffle = () => { seed = String(seed).split('|')[0] + '|' + Math.random().toString(36).slice(2, 7); draw(true); };
 const newPainting = () => { seed = newSeedStr(); draw(true); try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: 'generate', title: 'Generate click', event: true}); } catch (e) {} };
 const goTo = i => { if (i < 0 || i >= hist.length) return; const h = hist[i]; P = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(JSON.stringify(h.P)), {guide: P.guide}); FIXED.forEach(k => P[k] = DEF[k]); seed = h.seed; hi = i; draw(false); };
 $('go').addEventListener('click', newPainting);
@@ -674,6 +679,8 @@ $('reel').addEventListener('wheel', e => { if (!document.body.classList.contains
 { let d = null; $('reel').addEventListener('pointerdown', e => { if (rz <= 1 || e.target.closest('.win')) return; d = [e.clientX - px, e.clientY - py]; $('reel').setPointerCapture(e.pointerId); });
   $('reel').addEventListener('pointermove', e => { if (d) { px = e.clientX - d[0]; py = e.clientY - d[1]; applyZoom(); } });
   $('reel').addEventListener('pointerup', () => d = null); }
+
+$('shuf').addEventListener('click', reshuffle);
 }
 </script>
 </body></html>
