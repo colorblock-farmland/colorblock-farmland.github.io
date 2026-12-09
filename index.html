@@ -703,7 +703,7 @@ $('reelt').addEventListener('click', () => setReel(!document.body.classList.cont
 addEventListener('resize', fitReel); document.fonts && document.fonts.ready.then(() => fitReel());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('reel')) setReel(false); });
 
-if (location.hash === '#reel') setReel(true);
+
 
 /* Reel zoom + pan: + / − / 0 keys or the buttons; scroll (or drag on the grey) to move around when zoomed */
 let rz = 1, px = 0, py = 0;
