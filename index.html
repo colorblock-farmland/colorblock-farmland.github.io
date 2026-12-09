@@ -109,10 +109,10 @@ html,body{cursor:var(--cur)}
 button,[role=button],.sheet,.sw,.ty,.tb,.trio .lab,.drop button{cursor:var(--cur-p)!important}
 .tr{cursor:var(--cur-ew)!important}.circ:disabled{cursor:var(--cur)!important}
 /* motion */
-.sheet .fd{animation:fdIn .5s ease-out both;animation-delay:var(--d)}
-.sheet .it{animation:itIn .55s cubic-bezier(.2,.9,.3,1.25) both;animation-delay:var(--d);transform-box:fill-box;transform-origin:50% 100%}
-@keyframes fdIn{from{opacity:0}}
-@keyframes itIn{from{opacity:0;transform:scale(.2) translateY(30%)}}
+.sheet .fd{animation:fdIn .35s ease-out both;animation-delay:var(--d)}
+.sheet .it{animation:itIn .4s ease-out both;animation-delay:var(--d);transform-box:fill-box;transform-origin:50% 100%}
+@keyframes fdIn{from{opacity:.55}}
+@keyframes itIn{from{opacity:0;transform:scale(.9) translateY(6%)}}
 .sw,.ty,.trio .lab svg,.circ,.gen,.knob,.tb .sw2{transition:transform .2s cubic-bezier(.2,.9,.3,1.4),background-color .15s,opacity .15s,border-color .15s}
 .sw:not(.off):hover{transform:scale(1.18)}.sw.off:hover{transform:scale(.55)}
 .ty:hover{transform:translateY(-3px)}
@@ -497,8 +497,8 @@ function render(M, opt){
   if (guide) s += `<rect x="${-mg}" y="${-mg}" width="${V}" height="${V}" fill="#ffffff"/>`;
   const e = 0.004;
   const A = opt.anim, nI = M.items.length;
-  s += M.fields.map((f, i) => (A ? `<g class="fd" style="--d:${i*18}ms">` : '') + `<rect x="${(f.x-e).toFixed(3)}" y="${(f.y-e).toFixed(3)}" width="${(f.w+2*e).toFixed(3)}" height="${(f.h+2*e).toFixed(3)}" fill="${f.c}"/>` + (A ? '</g>' : '')).join('');
-  s += M.items.map((it, i) => A ? `<g class="it" style="--d:${120 + Math.round(i * Math.min(14, 520 / Math.max(1, nI)))}ms">${itemSVG(it)}</g>` : itemSVG(it)).join('');
+  s += M.fields.map((f, i) => (A ? `<g class="fd" style="--d:${i*6}ms">` : '') + `<rect x="${(f.x-e).toFixed(3)}" y="${(f.y-e).toFixed(3)}" width="${(f.w+2*e).toFixed(3)}" height="${(f.h+2*e).toFixed(3)}" fill="${f.c}"/>` + (A ? '</g>' : '')).join('');
+  s += M.items.map((it, i) => A ? `<g class="it" style="--d:${60 + Math.round(i * Math.min(5, 220 / Math.max(1, nI)))}ms">${itemSVG(it)}</g>` : itemSVG(it)).join('');
   if (guide) {
     const G = guideData(M), t = M.tile, font = `font-family="Geist Mono, ui-monospace, monospace"`;
     let g = '';
