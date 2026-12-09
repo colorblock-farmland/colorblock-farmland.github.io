@@ -130,6 +130,7 @@ body.reel #reel{transform:translate(var(--px,0px),var(--py,0px)) scale(var(--rz,
 .zoom button{width:32px;height:32px;border-radius:50%;border:var(--sw) solid var(--line);background:var(--win);color:var(--ink);font:inherit;font-size:15px;display:grid;place-items:center;padding:0}
 .zoom button:hover{background:var(--soft)}
 </style>
+<script data-goatcounter="https://colorblock-farmland.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div id="reel"><div class="win">
@@ -587,7 +588,7 @@ document.querySelectorAll('.trio .lab').forEach(l => { l.setAttribute('role', 'b
   const tog = () => { const k = l.closest('.sl').dataset.k; P.toff = Object.assign({}, P.toff || {}); P.toff[k] = !P.toff[k]; syncControls(); draw(false); };
   l.addEventListener('click', tog); l.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } }); });
 $('types').addEventListener('click', e => { const b = e.target.closest('.ty'); if (!b) return; const k = b.dataset.k; P.types = P.types.includes(k) ? P.types.filter(t => t !== k) : P.types.concat(k); if (!P.types.length) P.types = [k]; draw(false); });
-const newPainting = () => { seed = newSeedStr(); draw(true); };
+const newPainting = () => { seed = newSeedStr(); draw(true); try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: 'generate', title: 'Generate click', event: true}); } catch (e) {} };
 const goTo = i => { if (i < 0 || i >= hist.length) return; const h = hist[i]; P = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(JSON.stringify(h.P)), {guide: P.guide}); FIXED.forEach(k => P[k] = DEF[k]); seed = h.seed; hi = i; draw(false); };
 $('go').addEventListener('click', newPainting);
 $('sheet').addEventListener('click', newPainting);
