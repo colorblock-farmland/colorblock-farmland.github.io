@@ -356,6 +356,7 @@ function generate(P, seed){
   function add(k, x, y, colors, f, extra){
     const d = dims(k), it = Object.assign({k, x, y, w:d.w, h:d.h, c:colors, kind:T[k].kind, f}, extra||{});
     items.push(it); boxes.push({x, y, w:d.w, h:d.h, kind:it.kind}); if (f) f.items++;
+    if (!INSIDE && !(extra && extra.orchard)) { nAll++; if (crosses(x, y, d.w, d.h)) nX++; }
     return it;
   }
   // CONTRAST RULE: every color must stand clearly apart (in lightness) from what it sits on.
@@ -393,14 +394,17 @@ function generate(P, seed){
     if (sd === 'l' || sd === 'r') { const X = sd === 'l' ? f.x : f.x + f.w; return [X - d.w*q, f.y + R()*Math.max(0, f.h - d.h)]; }
     const Y = sd === 't' ? f.y : f.y + f.h; return [f.x + R()*Math.max(0, f.w - d.w), Y - d.h*q];
   }
+  const crosses = (x, y, w, h) => fields.some(F => { const ix = Math.min(x+w, F.x+F.w) - Math.max(x, F.x), iy = Math.min(y+h, F.y+F.h) - Math.max(y, F.y); return ix > 0 && iy > 0 && (ix < w - 1e-6 || iy < h - 1e-6); });
+  const XT = 0.62; let nX = 0, nAll = 0; // cross mode: ~62% of (non-orchard) elements cross a field edge
   function tryPlace(k, f, near, sigma){
-    const d = dims(k);
-    for (let t = 0; t < 70; t++) {
+    const d = dims(k), want = !INSIDE && (nX + 0.5) / (nAll + 1) < XT;
+    for (let t = 0; t < 90; t++) {
       let x, y;
       if (near) { x = near[0] + (R()+R()+R()-1.5)*sigma - d.w/2; y = near[1] + (R()+R()+R()-1.5)*sigma - d.h; }
-      else if (!INSIDE && t < 50 && R() < 0.6) { const e = edgeSpot(f, d); if (!e) { x = f.x + R()*(f.w - d.w); y = f.y + R()*(f.h - d.h); } else { x = e[0]; y = e[1]; } }
+      else if (want && t < 70) { const e = edgeSpot(f, d); if (!e) { x = f.x + R()*(f.w - d.w); y = f.y + R()*(f.h - d.h); } else { x = e[0]; y = e[1]; } }
       else { x = f.x + R()*(f.w - d.w); y = f.y + R()*(f.h - d.h); }
       const ff = INSIDE ? f : fieldAt(x + d.w/2, y + d.h);
+      if (!INSIDE && t < 70 && crosses(x, y, d.w, d.h) !== want) continue;
       if (fits(x, y, d.w, d.h, T[k].kind, ff) && canColor(x, y, d.w, d.h)) return [x, y, ff];
     }
     return null;
