@@ -364,11 +364,21 @@ function generate(P, seed){
   // when crossing edges, only allow spots where some enabled colour stands apart from every field underneath
   const canColor = (x, y, w, h) => { if (INSIDE) return true; const bgs = underCols(x, y, w, h); return bgs.length < 2 || enabled.some(c => bgs.every(b => Math.abs(lum(c) - lum(b)) >= CF)); };
   const pickTree = (pool, x, y, k, bg, minD) => { const d = dims(k), nb = touchCols(x, y, d.w, d.h), bgs = INSIDE ? [bg] : underCols(x, y, d.w, d.h); return pickC(pool, nb, [...bgs.map(b => [b, Math.max(minD, CF)]), ...nb.map(c => [c, CO])]); };
+  // Cross edges: pick a spot that straddles one of the field's inner edges
+  function edgeSpot(f, d){
+    const sides = [];
+    if (f.x > 0.5) sides.push('l'); if (f.x + f.w < CM - 0.5) sides.push('r'); if (f.y > 0.5) sides.push('t'); if (f.y + f.h < CM - 0.5) sides.push('b');
+    if (!sides.length) return null;
+    const sd = pick(sides), q = 0.3 + R()*0.4;
+    if (sd === 'l' || sd === 'r') { const X = sd === 'l' ? f.x : f.x + f.w; return [X - d.w*q, f.y + R()*Math.max(0, f.h - d.h)]; }
+    const Y = sd === 't' ? f.y : f.y + f.h; return [f.x + R()*Math.max(0, f.w - d.w), Y - d.h*q];
+  }
   function tryPlace(k, f, near, sigma){
     const d = dims(k);
     for (let t = 0; t < 70; t++) {
       let x, y;
       if (near) { x = near[0] + (R()+R()+R()-1.5)*sigma - d.w/2; y = near[1] + (R()+R()+R()-1.5)*sigma - d.h; }
+      else if (!INSIDE && t < 50 && R() < 0.6) { const e = edgeSpot(f, d); if (!e) { x = f.x + R()*(f.w - d.w); y = f.y + R()*(f.h - d.h); } else { x = e[0]; y = e[1]; } }
       else { x = f.x + R()*(f.w - d.w); y = f.y + R()*(f.h - d.h); }
       const ff = INSIDE ? f : fieldAt(x + d.w/2, y + d.h);
       if (fits(x, y, d.w, d.h, T[k].kind, ff) && canColor(x, y, d.w, d.h)) return [x, y, ff];
@@ -444,7 +454,9 @@ function generate(P, seed){
   const groves = [];
   for (let i = 0; i < nGroves; i++) {
     const f = weighted(fields.filter(ff => !ff.orchard), ff => ff.a / (1 + ff.items*.6)) || fields[0];
-    groves.push({f, at:[f.x + f.w*(.2 + .6*R()), f.y + f.h*(.25 + .65*R())], c: pickColor(treePool, [], f.c, CF)});
+    let at = [f.x + f.w*(.2 + .6*R()), f.y + f.h*(.25 + .65*R())];
+    if (!INSIDE && R() < 0.6) { const e = edgeSpot(f, {w:0, h:0}); if (e) at = e; }
+    groves.push({f, at, c: pickColor(treePool, [], f.c, CF)});
   }
   let placedT = 0;
   for (const k of pool) {
