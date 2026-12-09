@@ -538,7 +538,7 @@ function render(M, opt){
   if (guide) s += `<rect x="${-mg}" y="${-mg}" width="${V}" height="${V}" fill="#ffffff"/>`;
   const e = 0.004;
   const A = opt.anim, nI = M.items.length;
-  const OL = opt.outline, FW = 0.2, IW = 0.15;
+  const OL = opt.outline, FW = 0.1, IW = 0.075;
   if (OL) s += `<rect x="${-mg}" y="${-mg}" width="${V}" height="${V}" fill="#ffffff"/>`;
   s += M.fields.map((f, i) => (A && A !== 'items' ? `<g class="fd" style="--d:${i*6}ms">` : '') + (OL
     ? `<rect x="${f.x.toFixed(3)}" y="${f.y.toFixed(3)}" width="${f.w.toFixed(3)}" height="${f.h.toFixed(3)}" fill="#ffffff" stroke="${INK}" stroke-width="${FW}"/>`
