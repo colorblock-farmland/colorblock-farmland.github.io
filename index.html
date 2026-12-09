@@ -17,8 +17,8 @@
    COLOR and TYPE: blue-grey desk, white window, dark grey #393839 lines; Barlow everywhere, one tracking.
    LAYOUT: painting + Generate left, controls column right, color list below; stacked under 900px. */
 :root{color-scheme:light dark;
- --desk:light-dark(#A9C6CD,#24343a);--win:light-dark(#FFFFFF,#151515);--ink:light-dark(#393839,#E4E4E2);
- --mute:light-dark(#8f8f8c,#8d8d8a);--line:light-dark(#6c6c68,#d0d0cc);--btn:light-dark(#4f4f4c,#d0d0cc);--soft:light-dark(#e3e3e1,#2e2e2c);
+ --desk:light-dark(#A9C6CD,#24343a);--win:light-dark(#FFFFFF,#151515);--ink:light-dark(#4f4f4c,#E4E4E2);
+ --mute:light-dark(#8f8f8c,#8d8d8a);--line:light-dark(#4f4f4c,#d0d0cc);--btn:light-dark(#4f4f4c,#d0d0cc);--soft:light-dark(#e3e3e1,#2e2e2c);
  --ok:light-dark(#1f9e72,#4fd1a0);--k:32px;--sw:1.5px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -90,7 +90,7 @@ th{font-weight:400;color:var(--mute);text-align:left;border-bottom:1px solid var
 td{border-bottom:1px solid var(--soft);padding:6px 6px 6px 0;vertical-align:middle}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px}
-.tag{display:inline-block;font-size:11px;background:#393839;color:#fff;padding:0 5px;margin-right:6px}
+.tag{display:inline-block;font-size:11px;background:var(--btn);color:#fff;padding:0 5px;margin-right:6px}
 .mute{color:var(--mute)}
 p.mute{font-size:12.5px}
 .modal{position:fixed;inset:0;background:rgba(20,30,34,.6);display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
