@@ -90,6 +90,7 @@ th{font-weight:400;color:var(--mute);text-align:left;border-bottom:1px solid var
 td{border-bottom:1px solid var(--soft);padding:6px 6px 6px 0;vertical-align:middle}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+.hrow{display:flex;justify-content:space-between;align-items:baseline}.pals{display:flex;gap:12px}.pals button{font:inherit;font-size:12.5px;font-weight:400;letter-spacing:.02em;color:var(--mute);background:none;border:0;padding:0;border-bottom:1.5px solid transparent;transition:color .15s}.pals button:hover{color:var(--ink)}.pals button.on{color:var(--ink);border-bottom-color:var(--ink)}
 .tag{display:inline-block;font-size:11px;background:var(--btn);color:#fff;padding:0 5px;margin-right:6px}
 .mute{color:var(--mute)}
 p.mute{font-size:12.5px}
@@ -180,7 +181,7 @@ body.reel #reel{transform:translate(var(--px,0px),var(--py,0px)) scale(var(--rz,
     <div class="sl" data-k="merge" data-min="0" data-max="100"><div class="lab">Merged fields <span class="u">%</span></div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
     <button class="tb opt" id="crosst" aria-pressed="false"><span class="sw2"></span>Elements can cross fields</button>
    </div>
-   <div class="sec"><h2>Colors</h2><div class="pal" id="pal"></div></div>
+   <div class="sec"><h2 class="hrow">Colors<span class="pals" id="pals"></span></h2><div class="pal" id="pal"></div></div>
    <div class="sec"><h2>Buildings</h2>
     <div class="sl" data-k="houses" data-min="0" data-max="20"><div class="lab">Number of buildings</div><div class="tr"><i class="on"></i><span class="knob"></span></div></div>
     <div class="types" id="types"></div>
@@ -224,14 +225,13 @@ const T = {
 };
 
 const U = 28.3465, CM = 80;
-const PAL = [
- ['01','Off-white','#f4ebdc'],['02','Butter','#f9e2c0'],['03','Peach','#f6c8ab'],['04','Sand','#d9c5a9'],
- ['05','Mist','#d4d9e8'],['06','Rose','#e0a090'],['07','Mustard','#dca73e'],['08','Terracotta','#ba6b5e'],
- ['09','Caramel','#a26327'],['10','Red','#b52e25'],['11','Chocolate','#692d24'],['12','Slate','#48596f']];
-const TRUNK = '#393839', RED = '#b52e25';
+const PALSETS = [["Original", [["Off-white", "#f4ebdc"], ["Butter", "#f9e2c0"], ["Peach", "#f6c8ab"], ["Sand", "#d9c5a9"], ["Mist", "#d4d9e8"], ["Rose", "#e0a090"], ["Mustard", "#dca73e"], ["Terracotta", "#ba6b5e"], ["Caramel", "#a26327"], ["Red", "#b52e25"], ["Chocolate", "#692d24"], ["Slate", "#48596f"]]], ["Meadow", [["Cream", "#f3eedb"], ["Straw", "#ece3b0"], ["Pale sage", "#d3dfb8"], ["Wheat", "#d9c597"], ["Fog", "#c9d8d6"], ["Sage", "#9fb98a"], ["Corn", "#e0b545"], ["Moss", "#7d9858"], ["Clay", "#a8683a"], ["Poppy", "#c2462f"], ["Pine", "#3d5a3c"], ["Ink", "#2e3d4c"]]], ["Nordic winter", [["Snow", "#f5f3ee"], ["Linen", "#ebe4d6"], ["Frost", "#dde6eb"], ["Oat", "#cfbfaa"], ["Ice", "#b5c6d4"], ["Dusty pink", "#d9a8a0"], ["Ochre", "#c9a046"], ["Steel", "#8797a6"], ["Bark", "#97684f"], ["Lingonberry", "#a8352d"], ["Umber", "#4b3a34"], ["Night", "#273546"]]]];
+const PAL = PALSETS[0][1].map((c,i) => [String(i+1).padStart(2,'0'), c[0], c[1]]);
+const TRUNK = '#393839'; let RED = '#b52e25';
 const HEX2 = Object.fromEntries(PAL.map(p => [p[2], p]));
+function usePalette(i){ const s = PALSETS[i] || PALSETS[0]; s[1].forEach((c,j) => { PAL[j] = [String(j+1).padStart(2,'0'), c[0], c[1]]; }); for (const k in HEX2) delete HEX2[k]; PAL.forEach(p => { HEX2[p[2]] = p; }); RED = PAL[9][2]; }
 const HOUSES = ['cottage','blueroof','house','barn','farmhouse','church','silo'];
-const DEF = {grid:8, merge:60, big:2, balance:true, neigh:true, pal:PAL.map(()=>true), ncol:12,
+const DEF = {palset:0, grid:8, merge:60, big:2, balance:true, neigh:true, pal:PAL.map(()=>true), ncol:12,
   houses:6, types:HOUSES.slice(), hcol:'remix', mirror:false, red:false,
   peanut:28, trefoil:24, orchard:true, cypress:3, grove:55, tcol:'mixed',
   scale:100, gap:40, inside:true, overlap:false, cross:false, guide:false};
@@ -547,7 +547,10 @@ const PXPT = 0.25, GREY = {wall:'#e2e2df', side:'#a2a29e', roof:'#4f4f4c', trunk
     return `<svg viewBox="${(b.x-p).toFixed(1)} ${(b.y-p).toFixed(1)} ${(b.w+2*p).toFixed(1)} ${(b.h+2*p).toFixed(1)}" width="${Math.round((b.w+2*p)*PXPT)}" height="${Math.round((b.h+2*p)*PXPT)}" aria-hidden="true">${shapeSVG(k, c)}</svg>`; };
   $('types').innerHTML = HOUSES.map(k => `<button class="ty" data-k="${k}" title="${T[k].name}" aria-label="${T[k].name}">${icon(k)}</button>`).join('');
   document.querySelectorAll('[data-icon]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))); }
-$('pal').innerHTML = PAL.map((p, i) => `<button class="sw" style="background:${p[2]}" data-i="${i}" title="${p[0]} ${p[1]} ${p[2]}" aria-label="${p[0]} ${p[1]}"></button>`).join('');
+function paintPal(){ $('pal').innerHTML = PAL.map((p, i) => `<button class="sw" style="background:${p[2]}" data-i="${i}" title="${p[0]} ${p[1]} ${p[2]}" aria-label="${p[0]} ${p[1]}"></button>`)
+  .join(''); }
+paintPal();
+$('pals').innerHTML = PALSETS.map((s, i) => `<button data-i="${i}">${s[0]}</button>`).join('');
 document.querySelectorAll('.sl').forEach(t => { t.tabIndex = 0; t.setAttribute('role', 'slider'); t.setAttribute('aria-label', t.querySelector('.lab').getAttribute('aria-label') || t.querySelector('.lab').textContent.trim()); t.setAttribute('aria-valuemin', t.dataset.min); t.setAttribute('aria-valuemax', t.dataset.max); });
 
 function syncControls(){
@@ -560,6 +563,7 @@ function syncControls(){
     const uu = t.querySelector('[data-u]'); if (uu) uu.textContent = `${v} × ${v}, ${Math.round(800/v)/10} cm tiles`;
     t.setAttribute('aria-valuenow', v); t.setAttribute('aria-valuetext', fmt[k](v));
   });
+  [...$('pals').children].forEach((b, i) => { b.classList.toggle('on', i === (P.palset||0)); b.setAttribute('aria-pressed', i === (P.palset||0)); });
   [...$('pal').children].forEach((b, i) => { b.classList.toggle('off', !P.pal[i]); b.setAttribute('aria-pressed', P.pal[i]); });
   [...$('types').children].forEach(b => b.setAttribute('aria-pressed', P.types.includes(b.dataset.k)));
   document.querySelectorAll('.trio .sl').forEach(t => { const off = !!(P.toff || {})[t.dataset.k]; t.classList.toggle('off', off); t.querySelector('.lab').setAttribute('aria-pressed', !off); });
@@ -572,6 +576,8 @@ function syncControls(){
 }
 let lastSeed = null;
 function draw(addHist){
+  if (!PALSETS[P.palset]) P.palset = 0;
+  if (PAL[11][2] !== PALSETS[P.palset][1][11][1] || PAL[0][2] !== PALSETS[P.palset][1][0][1]) { usePalette(P.palset); paintPal(); }
   const toff = P.toff || {}; M = generate(Object.assign({}, P, {peanut: toff.peanut ? 0 : P.peanut, trefoil: toff.trefoil ? 0 : P.trefoil, cypress: toff.cypress ? 0 : P.cypress}), seed);
   const anim = seed !== lastSeed && !matchMedia('(prefers-reduced-motion: reduce)').matches ? (lastSeed && String(seed).split('|')[0] === String(lastSeed).split('|')[0] ? 'items' : true) : false; lastSeed = seed;
   $('sheet').innerHTML = render(M, {guide: P.guide, seed, frame: true, anim});
@@ -610,6 +616,7 @@ $('menub').addEventListener('click', e => { e.stopPropagation(); const o = $('me
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) closeMenu(); });
 document.querySelectorAll('.drop button').forEach(b => b.addEventListener('click', closeMenu));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+$('pals').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (i === (P.palset||0)) return; P.palset = i; P.pal = PAL.map(() => true); draw(false); });
 $('pal').addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; const i = +b.dataset.i; P.pal[i] = !P.pal[i]; if (P.pal.filter(Boolean).length < 2) P.pal[i] = true; draw(false); });
 document.querySelectorAll('.trio .lab').forEach(l => { l.setAttribute('role', 'button'); l.tabIndex = 0;
   const tog = () => { const k = l.closest('.sl').dataset.k; P.toff = Object.assign({}, P.toff || {}); P.toff[k] = !P.toff[k]; syncControls(); draw(false); };
